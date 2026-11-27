@@ -27,4 +27,4 @@ docker/data/
 *.iml
 .DS_Store
 Thumbs.db
-docs/
+docs/"claude.md" 
