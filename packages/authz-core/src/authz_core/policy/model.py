@@ -415,3 +415,13 @@ def _merged_defs() -> dict[str, Any]:
         defs |= schema.pop("$defs", {})
         defs[model.__name__] = schema
     return defs
+
+
+def references(node: Node) -> set[str]:
+    """Names of the named conditions a tree references directly (not through other conditions)."""
+    if isinstance(node, Ref):
+        return {node.ref}
+    found: set[str] = set()
+    for child in children(node):
+        found |= references(child)
+    return found

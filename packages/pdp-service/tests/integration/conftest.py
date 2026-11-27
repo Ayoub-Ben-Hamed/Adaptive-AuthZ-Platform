@@ -1,11 +1,14 @@
 """Testcontainers fixtures: one Postgres and one Redis for the whole session, schema at Alembic head."""
 
+import asyncio
+import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
@@ -62,3 +65,22 @@ async def engine(migrated: str) -> AsyncIterator[AsyncEngine]:
     db = create_async_engine(migrated)
     yield db
     await db.dispose()
+
+
+@pytest.fixture
+async def fresh_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
+    """An empty database of its own at the Alembic head, for tests that change shared state (policies)."""
+    name = f"t_{uuid.uuid4().hex[:12]}"
+    admin = create_async_engine(database_url, isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        await conn.execute(text(f'CREATE DATABASE "{name}"'))
+    url = database_url.rsplit("/", 1)[0] + f"/{name}"
+    await asyncio.to_thread(command.upgrade, alembic_config(url), "head")
+    db = create_async_engine(url)
+    try:
+        yield db
+    finally:
+        await db.dispose()
+        async with admin.connect() as conn:
+            await conn.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+        await admin.dispose()

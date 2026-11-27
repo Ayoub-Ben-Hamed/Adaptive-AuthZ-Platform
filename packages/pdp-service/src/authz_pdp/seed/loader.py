@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import structlog
 from pydantic import TypeAdapter, ValidationError
@@ -10,7 +11,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from authz_core.model import Department, Device, Resource, Subject
+from authz_core.policy.compiler import CompileError, VersionedPolicy, compile_release
+from authz_core.policy.model import NamedCondition, Policy
+from authz_pdp.adapters.postgres.policy_store import Kind
 from authz_pdp.adapters.postgres.tables import departments, devices, resources, subjects
+from authz_pdp.application.policy_service import Change, PolicyService, Published
 
 log = structlog.get_logger(__name__)
 
@@ -72,6 +77,49 @@ def read_seed(directory: Path) -> SeedData:
     return SeedData(data.departments, data.subjects, resolved, data.devices)
 
 
+@dataclass(frozen=True)
+class PolicySeed:
+    """The validated policy and named-condition files (one JSON document per file, named after its id)."""
+
+    policies: list[Policy]
+    conditions: list[NamedCondition]
+
+
+def _read_documents[T: Policy | NamedCondition](directory: Path, model: type[T]) -> list[T]:
+    items: list[T] = []
+    for path in sorted(directory.glob("*.json")):
+        try:
+            item = cast(T, model.model_validate_json(path.read_bytes()))
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            where = ".".join(str(p) for p in first["loc"])
+            raise SeedError(f"{path}: [{where}] {first['msg']} ({exc.error_count()} errors)") from exc
+        if item.id != path.stem:
+            raise SeedError(f"{path}: id {item.id!r} does not match the file name")
+        items.append(item)
+    return items
+
+
+def read_policy_seed(directory: Path) -> PolicySeed:
+    """Parse ``policies/*.json`` and ``conditions/*.json`` and compile them together before any write."""
+    seed = PolicySeed(
+        _read_documents(directory / "policies", Policy),
+        _read_documents(directory / "conditions", NamedCondition),
+    )
+    try:
+        compile_release([VersionedPolicy(p, 1) for p in seed.policies], seed.conditions)
+    except CompileError as exc:
+        raise SeedError(f"{directory}: policies do not compile: {exc}") from exc
+    return seed
+
+
+async def load_policy_seed(service: PolicyService, seed: PolicySeed) -> Published:
+    """Insert a version only where the content changed; one release for the whole run, none if nothing did."""
+    changes = [Change(Kind.CONDITION, c.id, "upsert", c) for c in seed.conditions]
+    changes += [Change(Kind.POLICY, p.id, "upsert", p) for p in seed.policies]
+    return await service.apply(changes, actor="seed", notes="seed files")
+
+
 async def _upsert(conn: AsyncConnection, table: Table, rows: list[dict[str, object]]) -> None:
     if not rows:
         return
@@ -84,8 +132,10 @@ async def _upsert(conn: AsyncConnection, table: Table, rows: list[dict[str, obje
 
 
 async def load_seed(engine: AsyncEngine, directory: Path) -> SeedData:
-    """Validate, then upsert departments, subjects, resources and devices. Idempotent; never deletes."""
+    """Validate everything, upsert departments, subjects, resources and devices, then load the policy
+    files through the PolicyService (new versions and one release only for changed files). Never deletes."""
     data = read_seed(directory)
+    policy_seed = read_policy_seed(directory)
     async with engine.begin() as conn:
         await _upsert(conn, departments, [{"id": d.id, "name": d.name} for d in data.departments])
         await _upsert(
@@ -145,5 +195,12 @@ async def load_seed(engine: AsyncEngine, directory: Path) -> SeedData:
         subjects=len(data.subjects),
         resources=len(data.resources),
         devices=len(data.devices),
+    )
+    published = await load_policy_seed(PolicyService(engine), policy_seed)
+    log.info(
+        "policy_seed_loaded",
+        policies=len(policy_seed.policies),
+        conditions=len(policy_seed.conditions),
+        release=published.release.release_no if published.release else None,
     )
     return data

@@ -4,12 +4,15 @@ from enum import StrEnum
 
 from sqlalchemy import (
     ARRAY,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
+    Integer,
     MetaData,
     Numeric,
     Table,
@@ -125,3 +128,46 @@ auth_events = Table(
     Index("ix_auth_events_received_at", "received_at"),
 )
 Index("ix_auth_events_user_id_occurred_at", auth_events.c.user_id, auth_events.c.occurred_at.desc())
+
+
+def _versioned(name: str, id_column: str) -> Table:
+    """Insert-only versions: a change is a new row, a delete is a tombstone row (``deleted``)."""
+    return Table(
+        name,
+        metadata,
+        Column(id_column, Text, primary_key=True),
+        Column("version", Integer, primary_key=True),
+        Column("definition", JSONB, nullable=False),
+        Column("content_hash", Text, nullable=False),
+        Column("deleted", Boolean, nullable=False, server_default="false"),
+        Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        Column("created_by", Text, nullable=False),
+        CheckConstraint("version >= 1", name="version_positive"),
+    )
+
+
+policies = _versioned("policies", "policy_id")
+named_conditions = _versioned("named_conditions", "condition_id")
+
+policy_releases = Table(
+    "policy_releases",
+    metadata,
+    Column("release_no", Integer, Identity(always=True), primary_key=True),
+    Column("policy_refs", ARRAY(Text), nullable=False),
+    Column("condition_refs", ARRAY(Text), nullable=False),
+    Column("content_hash", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("created_by", Text, nullable=False),
+    Column("notes", Text, nullable=False, server_default=""),
+)
+
+policy_state = Table(
+    "policy_state",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("active_release_no", Integer, ForeignKey("policy_releases.release_no"), nullable=False),
+    Column("generation", BigInteger, nullable=False),
+    Column("activated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("activated_by", Text, nullable=False),
+    CheckConstraint("id = 1", name="single_row"),
+)
