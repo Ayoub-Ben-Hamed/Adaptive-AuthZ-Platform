@@ -54,7 +54,7 @@ Prerequisites: uv, Docker Desktop running, `.env` copied from `.env.example` wit
 
 1. Phase 1: write `docs/modules/NN-slug/plan.md`, then stop for approval.
 2. Phase 2: small steps with tests; run ruff, mypy and tests after each step.
-3. The owner commits each step (`module-N: <what and why>`); propose the message, never commit.
+3. Commit each step yourself (`module-N: <what and why>`), with no Co-Authored-By or other assistant attribution line.
 4. Phase 3: concepts, scenarios, code-walkthrough, verification, interview docs.
 5. Phase 4: update context, folder-structure, architecture, glossary, ADRs, CLAUDE.md; propose the tag `module-N-done`.
 
@@ -78,7 +78,7 @@ After writing `plan.md` of a module, stop and wait for the owner's explicit go b
 
 ## Never do
 
-- No `git commit`, `git tag` or `git push`: the owner does all git writes.
+- No `git tag` or `git push` unless the owner asks; commits only as in the module workflow, without attribution lines.
 - No real secrets in the repository: secrets from environment variables, `.env` git-ignored, `.env.example` with placeholders.
 - No destructive commands outside the project directory.
 - No installation of tools or dependencies outside the project without asking the owner.
