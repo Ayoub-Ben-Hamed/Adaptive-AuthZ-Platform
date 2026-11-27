@@ -183,10 +183,12 @@ def test_reference_cycle_is_reported_with_its_path() -> None:
     assert ("conditions.b.condition.ref", "reference cycle a -> b -> a") in found
 
 
-def test_not_exists_in_a_permit_is_rejected_but_allowed_in_a_deny() -> None:
-    not_exists = {"not": leaf("resource.amount", "exists")}
-    found = issues(policy(not_exists))
-    assert "would grant access on missing data" in found[0][1]
+def test_exists_polarity_rule() -> None:
+    has_amount = leaf("resource.amount", "exists")
+    not_exists = {"not": has_amount}
+    assert "under negation in a permitting" in issues(policy(not_exists))[0][1]
+    assert "outside negation in a deny" in issues(policy(has_amount, effect="deny"))[0][1]
+    compile_policy(policy(has_amount), {})
     compile_policy(policy(not_exists, effect="deny"), {})
 
 

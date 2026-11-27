@@ -95,7 +95,7 @@ class _PolicyCompiler:
         conditions: Mapping[str, NamedCondition],
         catalog: Mapping[str, AttrType],
         issues: list[CompileIssue],
-        permits: bool,
+        permits: bool | None,
     ) -> None:
         self._conditions = conditions
         self._catalog = catalog
@@ -191,11 +191,11 @@ class _PolicyCompiler:
                 self._need(attr_type, {Kind.IP}, "in_cidr", path)
                 return CCidr(attr, tuple(ip_network(n) for n in networks))
             case Exists():
-                if negated and self._permits:
-                    raise self._abort(
-                        path,
-                        "exists under negation in a permitting policy would grant access on missing data",
-                    )
+                # exists is the only leaf that is TRUE on missing data (under negation) or that lifts a
+                # deny when data goes missing. Allowed only where a missing attribute removes access.
+                if self._permits is not None and negated == self._permits:
+                    where = "under negation in a permitting" if negated else "outside negation in a deny"
+                    raise self._abort(path, f"exists {where} policy would grant access on missing data")
                 return CExists(attr)
             case InTimeWindow(window=w):
                 self._need(attr_type, {Kind.DATETIME}, "in_time_window", path)
@@ -365,7 +365,7 @@ def compile_release(
         by_name[named.id] = named
     # Every named condition must compile on its own, even if no policy uses it yet.
     for named in conditions:
-        _PolicyCompiler(by_name, catalog, issues, permits=False).compile(
+        _PolicyCompiler(by_name, catalog, issues, permits=None).compile(
             named.condition, f"conditions.{named.id}.condition", (named.id,)
         )
 
