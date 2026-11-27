@@ -21,7 +21,7 @@ target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "PL", "SIM", "PT", "DTZ", "N"]
-ignore = ["PLR2004", "PLR0913"]
+ignore = ["PLR2004", "PLR0913", "PLR0911"]  # PLR0911: match statements dispatch with one return per case
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S105", "S106", "PLR2004"]
