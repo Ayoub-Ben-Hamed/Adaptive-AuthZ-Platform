@@ -29,6 +29,13 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "NOT_FOUND"
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     ENGINE_FAILURE = "ENGINE_FAILURE"
+    UNAUTHENTICATED = "UNAUTHENTICATED"
+    INVALID_POLICY = "INVALID_POLICY"
+    ALREADY_EXISTS = "ALREADY_EXISTS"
+    STILL_REFERENCED = "STILL_REFERENCED"
+    VERSION_CONFLICT = "VERSION_CONFLICT"
+    PRECONDITION_REQUIRED = "PRECONDITION_REQUIRED"
+    NO_ACTIVE_RELEASE = "NO_ACTIVE_RELEASE"
 
 
 class FieldError(BaseModel):
@@ -61,6 +68,13 @@ _STATUS = {
     ErrorCode.NOT_FOUND: (404, "Not found"),
     ErrorCode.METHOD_NOT_ALLOWED: (405, "Method not allowed"),
     ErrorCode.ENGINE_FAILURE: (500, "Engine failure"),
+    ErrorCode.UNAUTHENTICATED: (401, "Unauthenticated"),
+    ErrorCode.INVALID_POLICY: (422, "Invalid policy"),
+    ErrorCode.ALREADY_EXISTS: (409, "Already exists"),
+    ErrorCode.STILL_REFERENCED: (409, "Still referenced"),
+    ErrorCode.VERSION_CONFLICT: (412, "Version conflict"),
+    ErrorCode.PRECONDITION_REQUIRED: (428, "Precondition required"),
+    ErrorCode.NO_ACTIVE_RELEASE: (503, "No active release"),
 }
 
 
@@ -68,12 +82,17 @@ class ApiError(Exception):
     """Raised by routes to return a problem with a given code."""
 
     def __init__(
-        self, code: ErrorCode, detail: str | None = None, errors: list[FieldError] | None = None
+        self,
+        code: ErrorCode,
+        detail: str | None = None,
+        errors: list[FieldError] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(detail or code.value)
         self.code = code
         self.detail = detail
         self.errors = errors
+        self.headers = headers
 
 
 def problem(
@@ -138,7 +157,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
-        return problem_response(problem(request.url.path, exc.code, exc.detail, exc.errors))
+        return problem_response(problem(request.url.path, exc.code, exc.detail, exc.errors), exc.headers)
 
     @app.exception_handler(DomainValidationError)
     async def _domain_error(request: Request, exc: DomainValidationError) -> JSONResponse:

@@ -92,7 +92,7 @@ def parse(kind: Kind, definition: dict[str, Any]) -> Body:
     return model.model_validate_json(json.dumps(definition))
 
 
-type ActivateHook = Callable[[CompiledRelease, int], None]
+type ActivateHook = Callable[[CompiledRelease, int], object]
 
 
 class PolicyService:
@@ -208,6 +208,11 @@ class PolicyService:
         policies = await store.versions_by_ref(conn, Kind.POLICY, release.policy_refs)
         conditions = await store.versions_by_ref(conn, Kind.CONDITION, release.condition_refs)
         return dataclasses.replace(self._compile(policies, conditions), release_no=release_no)
+
+    async def compiled_release(self, release_no: int) -> CompiledRelease:
+        """Any stored release, compiled (for evaluate with an explicit release)."""
+        async with self._engine.connect() as conn:
+            return await self._compile_release(conn, release_no)
 
     async def load_active(self) -> tuple[CompiledRelease, int] | None:
         """The active release compiled, with its generation; None before the first activation."""

@@ -29,7 +29,12 @@ async def test_app_starts_seeds_and_is_ready(migrated: str, redis_url: str) -> N
         async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as client:
             ready = await client.get("/health/ready")
             assert ready.status_code == 200, ready.text
-            assert ready.json()["components"] == {"postgres": "UP", "schema": "UP", "redis": "UP"}
+            assert ready.json()["components"] == {
+                "postgres": "UP",
+                "schema": "UP",
+                "redis": "UP",
+                "policies": "UP",
+            }
             assert (await client.get("/health/live")).json() == {"status": "UP"}
 
 

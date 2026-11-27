@@ -1,0 +1,84 @@
+# Policy admin API. Set @password to AUTHZ_ADMIN_PASSWORD from your .env (never commit it).
+# Expected outputs: docs/modules/02-abac-evaluator-pap/verification.md
+@base = http://localhost:8080/api/v1/admin
+@user = admin
+@password = change-me
+
+### List the latest live policies
+GET {{base}}/policies
+Authorization: Basic {{user}} {{password}}
+
+### One policy; the ETag header holds its version, needed for If-Match
+GET {{base}}/policies/p5-expense-approve-manager
+Authorization: Basic {{user}} {{password}}
+
+### Evaluate a request with the full trace (policy result only; risk comes in Module 4)
+POST {{base}}/evaluate
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{
+  "request": {
+    "subject": {"id": "bob"},
+    "resource": {"type": "expense", "id": "exp-1001"},
+    "action": "approve",
+    "context": {
+      "ip": "198.51.100.10",
+      "session_id": "s-bob",
+      "device_id": "dev-bob-laptop",
+      "acr": "pwd",
+      "auth_time": "2026-11-23T08:55:00Z",
+      "channel": "web"
+    }
+  }
+}
+
+### Create a policy: 201, version 1, a new release is activated
+POST {{base}}/policies
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{
+  "id": "p-sales-read-finance",
+  "description": "Sales reads finance documents (demo).",
+  "tier": "STANDARD",
+  "target": {"resource_types": ["document"], "actions": ["read"]},
+  "condition": {"all": [
+    {"attr": "subject.department", "op": "eq", "value": "sales"},
+    {"attr": "resource.department", "op": "eq", "value": "finance"}
+  ]},
+  "effect": "permit"
+}
+
+### Disable it: version 2 (If-Match must be the current version)
+POST {{base}}/policies/p-sales-read-finance/disable
+Authorization: Basic {{user}} {{password}}
+If-Match: "1"
+
+### Invalid policy: 422 INVALID_POLICY with the path of the unknown attribute, nothing stored
+PUT {{base}}/policies/p-sales-read-finance
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+If-Match: "2"
+
+{
+  "id": "p-sales-read-finance",
+  "description": "typo",
+  "tier": "STANDARD",
+  "target": {"resource_types": ["document"], "actions": ["read"]},
+  "condition": {"attr": "subject.departement", "op": "eq", "value": "sales"},
+  "effect": "permit"
+}
+
+### Delete it: 204, tombstone version 3
+DELETE {{base}}/policies/p-sales-read-finance
+Authorization: Basic {{user}} {{password}}
+If-Match: "2"
+
+### Releases and the active pointer
+GET {{base}}/releases
+Authorization: Basic {{user}} {{password}}
+
+### Rollback to release 1
+POST {{base}}/releases/1/activate
+Authorization: Basic {{user}} {{password}}

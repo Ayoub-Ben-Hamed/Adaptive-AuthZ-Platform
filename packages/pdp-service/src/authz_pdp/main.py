@@ -1,5 +1,7 @@
 """Application factory: wiring, lifespan of the store clients, error handlers, OpenAPI document."""
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -16,11 +18,19 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from authz_core.model import AuthorizationRequest
+from authz_core.policy.model import NamedCondition, Policy
 from authz_pdp.adapters.postgres.engine import create_engine
-from authz_pdp.api import authorize, health
+from authz_pdp.adapters.postgres.repositories import (
+    PostgresDeviceRegistry,
+    PostgresResourceSource,
+    PostgresSubjectSource,
+)
+from authz_pdp.api import admin, authorize, health
 from authz_pdp.api.body_limit import BodyLimitMiddleware
 from authz_pdp.api.errors import install_error_handlers
 from authz_pdp.application.decision_service import DecisionService, PlaceholderDecisionService
+from authz_pdp.application.policy_runtime import PolicyRuntime
+from authz_pdp.application.policy_service import PolicyService
 from authz_pdp.logs import configure_logging
 from authz_pdp.seed.loader import load_seed
 from authz_pdp.settings import Env, Settings
@@ -35,7 +45,7 @@ def alembic_head() -> str | None:
     return ScriptDirectory.from_config(Config(str(ALEMBIC_INI))).get_current_head()
 
 
-def _probes(engine: AsyncEngine, redis: Redis) -> dict[str, Callable[[], Any]]:
+def _probes(engine: AsyncEngine, redis: Redis, runtime: PolicyRuntime) -> dict[str, Callable[[], Any]]:
     head = alembic_head()
 
     async def postgres() -> bool:
@@ -53,7 +63,11 @@ def _probes(engine: AsyncEngine, redis: Redis) -> dict[str, Callable[[], Any]]:
     async def redis_ping() -> bool:
         return bool(await redis.ping())
 
-    return {"postgres": postgres, "schema": schema, "redis": redis_ping}
+    async def policies() -> bool:
+        # DOWN only until a release was loaded once; a later reload failure keeps the old release (UP).
+        return runtime.release is not None
+
+    return {"postgres": postgres, "schema": schema, "redis": redis_ping, "policies": policies}
 
 
 def create_app(
@@ -74,15 +88,26 @@ def create_app(
             socket_timeout=settings.store_timeout_seconds,
             socket_connect_timeout=settings.store_timeout_seconds,
         )
+        runtime: PolicyRuntime = app.state.policy_runtime
+        service = PolicyService(db, on_activate=runtime.swap)
         app.state.engine = db
         app.state.redis = redis
-        app.state.probes = _probes(db, redis)
+        app.state.policy_service = service
+        app.state.pip = (PostgresSubjectSource(db), PostgresResourceSource(db), PostgresDeviceRegistry(db))
+        app.state.probes = _probes(db, redis, runtime)
         if settings.seed_on_startup:
             await load_seed(db, settings.seed_dir)
+        await runtime.refresh(service)
+        reloader = asyncio.create_task(runtime.run(service, settings.policy_reload_seconds))
+        if settings.admin_password is None:
+            log.warning("admin_api_disabled", reason="AUTHZ_ADMIN_USER or AUTHZ_ADMIN_PASSWORD not set")
         log.info("pdp_started", env=settings.env.value)
         try:
             yield
         finally:
+            reloader.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await reloader
             await redis.aclose()
             if engine is None:
                 await db.dispose()
@@ -91,7 +116,7 @@ def create_app(
     local = settings.env is Env.LOCAL
     app = FastAPI(
         title="Adaptive Authorization Platform PDP",
-        version="0.1.0-module1",
+        version="0.2.0-module2",
         lifespan=lifespan,
         docs_url="/docs" if local else None,
         redoc_url=None,
@@ -100,22 +125,31 @@ def create_app(
     app.state.decision_service = decision_service or PlaceholderDecisionService()
     app.state.clock = clock
     app.state.probes = {}
+    app.state.policy_runtime = PolicyRuntime()
     install_error_handlers(app)
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.include_router(authorize.router)
+    app.include_router(admin.router)
     app.include_router(health.router)
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]
     return app
 
 
 def _openapi(app: FastAPI) -> dict[str, Any]:
-    """FastAPI's document plus the request schema, which the route reads from the raw body."""
+    """FastAPI's document plus the schemas of the bodies the routes read from the raw request."""
     if app.openapi_schema:
         return app.openapi_schema
     doc = get_openapi(title=app.title, version=app.version, routes=app.routes)
     schemas = doc.setdefault("components", {}).setdefault("schemas", {})
-    request_schema = AuthorizationRequest.model_json_schema(ref_template="#/components/schemas/{model}")
-    schemas.update(request_schema.pop("$defs", {}))
-    schemas["AuthorizationRequest"] = request_schema
+    # Bodies read from the raw request (ADR-030) are not known to FastAPI: add their schemas here.
+    for model in (AuthorizationRequest, Policy, NamedCondition, admin.EvaluateIn):
+        schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
+        schemas.update(schema.pop("$defs", {}))
+        schemas[model.__name__] = schema
+    doc["components"]["securitySchemes"] = {"adminBasic": {"type": "http", "scheme": "basic"}}
+    for path, operations in doc["paths"].items():
+        if path.startswith("/api/v1/admin"):
+            for operation in operations.values():
+                operation["security"] = [{"adminBasic": []}]
     app.openapi_schema = doc
     return doc
