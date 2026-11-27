@@ -1,0 +1,36 @@
+{
+  "id": "p2-department-documents",
+  "description": "People read LOW and MEDIUM documents of their own department.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "document"
+    ],
+    "actions": [
+      "read"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "ref": "same-department"
+      },
+      {
+        "attr": "resource.sensitivity",
+        "op": "in",
+        "value": [
+          "LOW",
+          "MEDIUM"
+        ]
+      },
+      {
+        "attr": "subject.employment_type",
+        "op": "neq",
+        "value": "SERVICE"
+      }
+    ]
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

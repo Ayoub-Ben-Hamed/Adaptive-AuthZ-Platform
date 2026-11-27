@@ -1,0 +1,28 @@
+{
+  "id": "g5-contractor-hours",
+  "description": "Contractors work only during Paris business hours.",
+  "tier": "GUARDRAIL",
+  "target": {
+    "resource_types": [
+      "*"
+    ],
+    "actions": [
+      "*"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "ref": "is-contractor"
+      },
+      {
+        "not": {
+          "ref": "is-business-hours-paris"
+        }
+      }
+    ]
+  },
+  "effect": "deny",
+  "priority": 1000,
+  "enabled": true
+}

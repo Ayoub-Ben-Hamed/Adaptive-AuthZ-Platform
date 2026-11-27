@@ -1,0 +1,21 @@
+{
+  "id": "g3-legal-hold",
+  "description": "Nothing on legal hold is deleted, not even by its owner.",
+  "tier": "GUARDRAIL",
+  "target": {
+    "resource_types": [
+      "*"
+    ],
+    "actions": [
+      "delete"
+    ]
+  },
+  "condition": {
+    "attr": "resource.tags",
+    "op": "contains",
+    "value": "legal-hold"
+  },
+  "effect": "deny",
+  "priority": 1000,
+  "enabled": true
+}

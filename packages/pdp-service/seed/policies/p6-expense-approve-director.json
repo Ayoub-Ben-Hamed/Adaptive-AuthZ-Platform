@@ -1,0 +1,31 @@
+{
+  "id": "p6-expense-approve-director",
+  "description": "Finance directors approve expenses above 5000 EUR after a fresh MFA.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "expense"
+    ],
+    "actions": [
+      "approve"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "attr": "subject.groups",
+        "op": "contains",
+        "value": "finance-directors"
+      },
+      {
+        "attr": "resource.amount",
+        "op": "gt",
+        "value": "5000.00"
+      }
+    ]
+  },
+  "effect": "step_up",
+  "step_up_max_age": 900,
+  "priority": 100,
+  "enabled": true
+}

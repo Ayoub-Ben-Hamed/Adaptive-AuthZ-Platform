@@ -1,0 +1,34 @@
+{
+  "id": "p3-high-documents",
+  "description": "HIGH documents of the own department need clearance and a fresh MFA.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "document"
+    ],
+    "actions": [
+      "read"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "ref": "same-department"
+      },
+      {
+        "attr": "resource.sensitivity",
+        "op": "eq",
+        "value": "HIGH"
+      },
+      {
+        "attr": "subject.clearance",
+        "op": "gte",
+        "attr_ref": "resource.sensitivity"
+      }
+    ]
+  },
+  "effect": "step_up",
+  "step_up_max_age": 900,
+  "priority": 100,
+  "enabled": true
+}

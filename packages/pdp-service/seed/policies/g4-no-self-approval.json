@@ -1,0 +1,21 @@
+{
+  "id": "g4-no-self-approval",
+  "description": "Separation of duties: nobody approves their own expense.",
+  "tier": "GUARDRAIL",
+  "target": {
+    "resource_types": [
+      "expense"
+    ],
+    "actions": [
+      "approve"
+    ]
+  },
+  "condition": {
+    "attr": "resource.owner_id",
+    "op": "eq",
+    "attr_ref": "subject.id"
+  },
+  "effect": "deny",
+  "priority": 1000,
+  "enabled": true
+}

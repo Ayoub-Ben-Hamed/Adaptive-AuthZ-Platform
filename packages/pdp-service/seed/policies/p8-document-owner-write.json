@@ -1,0 +1,22 @@
+{
+  "id": "p8-document-owner-write",
+  "description": "Owners update and delete their documents.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "document"
+    ],
+    "actions": [
+      "update",
+      "delete"
+    ]
+  },
+  "condition": {
+    "attr": "resource.owner_id",
+    "op": "eq",
+    "attr_ref": "subject.id"
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

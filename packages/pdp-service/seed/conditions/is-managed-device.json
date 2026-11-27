@@ -1,0 +1,9 @@
+{
+  "id": "is-managed-device",
+  "description": "The request comes from a managed device registered to the subject.",
+  "condition": {
+    "attr": "env.device_managed",
+    "op": "eq",
+    "value": true
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "g2-contractor-high",
+  "description": "Contractors never access HIGH sensitivity resources.",
+  "tier": "GUARDRAIL",
+  "target": {
+    "resource_types": [
+      "*"
+    ],
+    "actions": [
+      "*"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "ref": "is-contractor"
+      },
+      {
+        "attr": "resource.sensitivity",
+        "op": "eq",
+        "value": "HIGH"
+      }
+    ]
+  },
+  "effect": "deny",
+  "priority": 1000,
+  "enabled": true
+}

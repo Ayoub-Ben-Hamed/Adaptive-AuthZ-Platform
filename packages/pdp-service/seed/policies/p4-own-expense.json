@@ -1,0 +1,22 @@
+{
+  "id": "p4-own-expense",
+  "description": "People create and update their own expenses.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "expense"
+    ],
+    "actions": [
+      "create",
+      "update"
+    ]
+  },
+  "condition": {
+    "attr": "resource.owner_id",
+    "op": "eq",
+    "attr_ref": "subject.id"
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

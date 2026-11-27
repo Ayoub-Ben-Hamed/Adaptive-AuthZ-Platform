@@ -1,0 +1,11 @@
+{
+  "id": "is-datacenter-network",
+  "description": "Data center range of the batch jobs.",
+  "condition": {
+    "attr": "env.ip",
+    "op": "in_cidr",
+    "value": [
+      "10.20.0.0/16"
+    ]
+  }
+}

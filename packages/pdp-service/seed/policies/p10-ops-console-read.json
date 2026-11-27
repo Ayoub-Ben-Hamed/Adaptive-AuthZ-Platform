@@ -1,0 +1,21 @@
+{
+  "id": "p10-ops-console-read",
+  "description": "Engineering reads the ops console.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "ops_console"
+    ],
+    "actions": [
+      "read"
+    ]
+  },
+  "condition": {
+    "attr": "subject.department",
+    "op": "eq",
+    "value": "engineering"
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

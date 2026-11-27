@@ -1,0 +1,20 @@
+{
+  "id": "is-business-hours-paris",
+  "description": "Monday to Friday, 07:00 to 20:00 Paris time.",
+  "condition": {
+    "attr": "env.time",
+    "op": "in_time_window",
+    "window": {
+      "days": [
+        "MON",
+        "TUE",
+        "WED",
+        "THU",
+        "FRI"
+      ],
+      "start": "07:00",
+      "end": "20:00",
+      "tz": "Europe/Paris"
+    }
+  }
+}

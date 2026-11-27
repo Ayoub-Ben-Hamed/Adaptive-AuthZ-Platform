@@ -1,0 +1,31 @@
+{
+  "id": "g6-hr-data",
+  "description": "HR documents and payroll exports stay inside HR.",
+  "tier": "GUARDRAIL",
+  "target": {
+    "resource_types": [
+      "document",
+      "payroll_export"
+    ],
+    "actions": [
+      "*"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "attr": "resource.department",
+        "op": "eq",
+        "value": "hr"
+      },
+      {
+        "attr": "subject.department",
+        "op": "neq",
+        "value": "hr"
+      }
+    ]
+  },
+  "effect": "deny",
+  "priority": 1000,
+  "enabled": true
+}

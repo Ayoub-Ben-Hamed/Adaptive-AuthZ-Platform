@@ -1,0 +1,32 @@
+{
+  "id": "p11-ops-console-admin",
+  "description": "On-call SREs administer the ops console from the corporate network on a managed device, after MFA within 5 minutes.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "ops_console"
+    ],
+    "actions": [
+      "admin"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "attr": "subject.groups",
+        "op": "contains",
+        "value": "sre-oncall"
+      },
+      {
+        "ref": "is-corporate-network"
+      },
+      {
+        "ref": "is-managed-device"
+      }
+    ]
+  },
+  "effect": "step_up",
+  "step_up_max_age": 300,
+  "priority": 100,
+  "enabled": true
+}

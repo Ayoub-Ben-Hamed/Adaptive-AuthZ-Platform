@@ -1,0 +1,21 @@
+{
+  "id": "p1-company-documents",
+  "description": "Everyone reads company-wide documents.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "document"
+    ],
+    "actions": [
+      "read"
+    ]
+  },
+  "condition": {
+    "attr": "resource.department",
+    "op": "eq",
+    "value": "company"
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

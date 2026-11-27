@@ -1,0 +1,32 @@
+{
+  "id": "p7-payroll-export",
+  "description": "Payroll admins export payroll from a managed device during business hours, after a fresh MFA.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "payroll_export"
+    ],
+    "actions": [
+      "export"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "attr": "subject.groups",
+        "op": "contains",
+        "value": "payroll-admins"
+      },
+      {
+        "ref": "is-managed-device"
+      },
+      {
+        "ref": "is-business-hours-paris"
+      }
+    ]
+  },
+  "effect": "step_up",
+  "step_up_max_age": 900,
+  "priority": 100,
+  "enabled": true
+}

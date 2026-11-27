@@ -1,4 +1,4 @@
-"""Command line: ``authz-pdp serve | seed | openapi | policy-schema``."""
+"""Command line: ``authz-pdp serve | seed | openapi | policy-schema | fixtures``."""
 
 import argparse
 import asyncio
@@ -51,6 +51,10 @@ def main() -> None:
     export.add_argument("--out", type=Path, default=Path("docs/api/openapi.json"))
     schema = commands.add_parser("policy-schema", help="write the JSON Schema of the policy language")
     schema.add_argument("--out", type=Path, default=Path("docs/api/policy.schema.json"))
+    fixtures = commands.add_parser(
+        "fixtures", help="fill the attributes of tests/fixtures/policy-scenarios.json"
+    )
+    fixtures.add_argument("--write", action="store_true", required=True, help="rewrite the file in place")
     args = parser.parse_args()
 
     if args.command == "openapi":
@@ -58,6 +62,11 @@ def main() -> None:
         return
     if args.command == "policy-schema":
         export_policy_schema(args.out)
+        return
+    if args.command == "fixtures":
+        from authz_pdp.fixtures import write_fixture  # noqa: PLC0415
+
+        write_fixture()
         return
     settings = load_settings()
     configure_logging(settings.log_level)

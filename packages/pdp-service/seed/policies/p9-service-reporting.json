@@ -1,0 +1,44 @@
+{
+  "id": "p9-service-reporting",
+  "description": "Service accounts read LOW and MEDIUM documents of their department over the API from the data center.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "document"
+    ],
+    "actions": [
+      "read"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "attr": "subject.employment_type",
+        "op": "eq",
+        "value": "SERVICE"
+      },
+      {
+        "ref": "same-department"
+      },
+      {
+        "attr": "resource.sensitivity",
+        "op": "in",
+        "value": [
+          "LOW",
+          "MEDIUM"
+        ]
+      },
+      {
+        "attr": "env.channel",
+        "op": "eq",
+        "value": "api"
+      },
+      {
+        "ref": "is-datacenter-network"
+      }
+    ]
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

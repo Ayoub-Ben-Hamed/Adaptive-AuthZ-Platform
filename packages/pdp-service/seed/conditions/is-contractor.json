@@ -1,0 +1,9 @@
+{
+  "id": "is-contractor",
+  "description": "The subject is a contractor.",
+  "condition": {
+    "attr": "subject.employment_type",
+    "op": "eq",
+    "value": "CONTRACTOR"
+  }
+}

@@ -24,7 +24,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "PL", "SIM", "PT",
 ignore = ["PLR2004", "PLR0913", "PLR0911"]  # PLR0911: match statements dispatch with one return per case
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "S105", "S106", "PLR2004"]
+"**/tests/**" = ["S101", "S105", "S106", "S311", "PLR2004"]
 "**/migrations/**" = ["N999", "E501"]
 
 [tool.mypy]

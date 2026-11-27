@@ -1,0 +1,30 @@
+{
+  "id": "p5-expense-approve-manager",
+  "description": "A manager approves expenses of their reports up to 5000 EUR.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "expense"
+    ],
+    "actions": [
+      "approve"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "attr": "resource.owner_manager_id",
+        "op": "eq",
+        "attr_ref": "subject.id"
+      },
+      {
+        "attr": "resource.amount",
+        "op": "lte",
+        "value": "5000.00"
+      }
+    ]
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

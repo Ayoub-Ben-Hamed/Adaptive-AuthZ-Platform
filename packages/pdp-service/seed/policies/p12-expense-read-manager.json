@@ -1,0 +1,21 @@
+{
+  "id": "p12-expense-read-manager",
+  "description": "Managers read their reports' expenses.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "expense"
+    ],
+    "actions": [
+      "read"
+    ]
+  },
+  "condition": {
+    "attr": "resource.owner_manager_id",
+    "op": "eq",
+    "attr_ref": "subject.id"
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

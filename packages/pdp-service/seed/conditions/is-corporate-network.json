@@ -1,0 +1,12 @@
+{
+  "id": "is-corporate-network",
+  "description": "Office (198.51.100.0/26) or VPN egress (198.51.100.128/26).",
+  "condition": {
+    "attr": "env.ip",
+    "op": "in_cidr",
+    "value": [
+      "198.51.100.0/26",
+      "198.51.100.128/26"
+    ]
+  }
+}

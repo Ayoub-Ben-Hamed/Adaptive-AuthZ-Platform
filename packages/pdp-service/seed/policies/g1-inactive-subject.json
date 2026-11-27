@@ -1,0 +1,21 @@
+{
+  "id": "g1-inactive-subject",
+  "description": "Nobody but ACTIVE subjects gets access; an unknown subject makes this INDETERMINATE.",
+  "tier": "GUARDRAIL",
+  "target": {
+    "resource_types": [
+      "*"
+    ],
+    "actions": [
+      "*"
+    ]
+  },
+  "condition": {
+    "attr": "subject.employment_status",
+    "op": "neq",
+    "value": "ACTIVE"
+  },
+  "effect": "deny",
+  "priority": 1000,
+  "enabled": true
+}

@@ -1,0 +1,28 @@
+{
+  "id": "p13-expense-read-analysts",
+  "description": "Finance analysts read expenses of their department.",
+  "tier": "STANDARD",
+  "target": {
+    "resource_types": [
+      "expense"
+    ],
+    "actions": [
+      "read"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "attr": "subject.groups",
+        "op": "contains",
+        "value": "finance-analysts"
+      },
+      {
+        "ref": "same-department"
+      }
+    ]
+  },
+  "effect": "permit",
+  "priority": 100,
+  "enabled": true
+}

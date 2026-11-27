@@ -1,0 +1,34 @@
+{
+  "id": "b1-ops-break-glass",
+  "description": "Emergency ops console access with an incident ticket, MFA within 5 minutes and an audit alert.",
+  "tier": "BREAK_GLASS",
+  "target": {
+    "resource_types": [
+      "ops_console"
+    ],
+    "actions": [
+      "admin"
+    ]
+  },
+  "condition": {
+    "all": [
+      {
+        "attr": "subject.break_glass_eligible",
+        "op": "eq",
+        "value": true
+      },
+      {
+        "attr": "env.ticket_id",
+        "op": "matches",
+        "value": "^INC-[0-9]{1,10}$"
+      }
+    ]
+  },
+  "effect": "step_up",
+  "step_up_max_age": 300,
+  "priority": 10,
+  "enabled": true,
+  "advice": [
+    "AUDIT_ALERT"
+  ]
+}

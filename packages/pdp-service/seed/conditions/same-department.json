@@ -1,0 +1,9 @@
+{
+  "id": "same-department",
+  "description": "Resource and subject belong to the same department.",
+  "condition": {
+    "attr": "resource.department",
+    "op": "eq",
+    "attr_ref": "subject.department"
+  }
+}
