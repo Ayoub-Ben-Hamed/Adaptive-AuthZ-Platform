@@ -1,0 +1,64 @@
+"""Testcontainers fixtures: one Postgres and one Redis for the whole session, schema at Alembic head."""
+
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
+
+PDP_DIR = Path(__file__).resolve().parents[2]
+REDIS_PASSWORD = "test-redis-password"
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Every test in this folder needs Docker."""
+    for item in items:
+        if "integration" in item.path.parts:
+            item.add_marker(pytest.mark.integration)
+
+
+@pytest.fixture(scope="session")
+def postgres() -> Iterator[PostgresContainer]:
+    with PostgresContainer("postgres:18.7", username="authz", password="test-password", dbname="authz") as pg:
+        yield pg
+
+
+@pytest.fixture(scope="session")
+def database_url(postgres: PostgresContainer) -> str:
+    host = postgres.get_container_host_ip()
+    port = postgres.get_exposed_port(5432)
+    return f"postgresql+asyncpg://authz:test-password@{host}:{port}/authz"
+
+
+@pytest.fixture(scope="session")
+def redis_url() -> Iterator[str]:
+    with RedisContainer("redis:8.10.3", password=REDIS_PASSWORD) as redis:
+        host = redis.get_container_host_ip()
+        port = redis.get_exposed_port(6379)
+        yield f"redis://:{REDIS_PASSWORD}@{host}:{port}/0"
+
+
+def alembic_config(database_url: str) -> Config:
+    """Alembic config pointing at the test database (env.py prefers this URL over settings)."""
+    config = Config(str(PDP_DIR / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", database_url)
+    config.attributes["configure_logging"] = False
+    return config
+
+
+@pytest.fixture(scope="session")
+def migrated(database_url: str) -> str:
+    """Apply every migration once (synchronous: env.py runs its own event loop)."""
+    command.upgrade(alembic_config(database_url), "head")
+    return database_url
+
+
+@pytest.fixture(scope="session")
+async def engine(migrated: str) -> AsyncIterator[AsyncEngine]:
+    db = create_async_engine(migrated)
+    yield db
+    await db.dispose()

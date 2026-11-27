@@ -1,0 +1,47 @@
+"""The real lifespan against real stores: readiness, seed on startup, and fail closed with Postgres down."""
+
+from datetime import UTC, datetime
+
+import httpx
+
+from authz_core.model import AUTHORIZE_EXAMPLE
+from authz_pdp.main import create_app
+from authz_pdp.settings import Env, Settings
+
+from .conftest import PDP_DIR
+
+
+def settings(database_url: str, redis_url: str, **changes: object) -> Settings:
+    values: dict[str, object] = {
+        "env": Env.TEST,
+        "database_url": database_url,
+        "redis_url": redis_url,
+        "store_timeout_seconds": 1.0,
+        "seed_dir": PDP_DIR / "seed",
+    }
+    return Settings(**(values | changes))  # type: ignore[arg-type]
+
+
+async def test_app_starts_seeds_and_is_ready(migrated: str, redis_url: str) -> None:
+    app = create_app(settings(migrated, redis_url, seed_on_startup=True))
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as client:
+            ready = await client.get("/health/ready")
+            assert ready.status_code == 200, ready.text
+            assert ready.json()["components"] == {"postgres": "UP", "schema": "UP", "redis": "UP"}
+            assert (await client.get("/health/live")).json() == {"status": "UP"}
+
+
+async def test_s_1_30_postgres_down_is_not_ready_and_still_denies(redis_url: str) -> None:
+    unreachable = "postgresql+asyncpg://authz:x@127.0.0.1:1/authz"
+    app = create_app(settings(unreachable, redis_url), clock=lambda: datetime(2026, 11, 23, 9, tzinfo=UTC))
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as client:
+            ready = await client.get("/health/ready")
+            assert ready.status_code == 503
+            assert ready.json()["components"]["postgres"] == "DOWN"
+            decision = await client.post("/api/v1/authorize", json=AUTHORIZE_EXAMPLE)
+            assert decision.status_code == 200
+            assert decision.json()["decision"] == "DENY"

@@ -1,0 +1,95 @@
+[
+  {
+    "id": "doc-handbook",
+    "type": "document",
+    "department": "company",
+    "sensitivity": "LOW",
+    "owner_id": "carol",
+    "tags": []
+  },
+  {
+    "id": "fin-042",
+    "type": "document",
+    "department": "finance",
+    "sensitivity": "MEDIUM",
+    "owner_id": "bob",
+    "tags": []
+  },
+  {
+    "id": "fin-900",
+    "type": "document",
+    "department": "finance",
+    "sensitivity": "HIGH",
+    "owner_id": "bob",
+    "tags": []
+  },
+  {
+    "id": "doc-legal-7",
+    "type": "document",
+    "department": "finance",
+    "sensitivity": "MEDIUM",
+    "owner_id": "bob",
+    "tags": [
+      "legal-hold"
+    ]
+  },
+  {
+    "id": "sales-210",
+    "type": "document",
+    "department": "sales",
+    "sensitivity": "MEDIUM",
+    "owner_id": "grace",
+    "tags": []
+  },
+  {
+    "id": "hr-policy-12",
+    "type": "document",
+    "department": "hr",
+    "sensitivity": "MEDIUM",
+    "owner_id": "carol",
+    "tags": []
+  },
+  {
+    "id": "exp-1001",
+    "type": "expense",
+    "department": "finance",
+    "sensitivity": "MEDIUM",
+    "owner_id": "alice",
+    "tags": [],
+    "amount": "300.00"
+  },
+  {
+    "id": "exp-1002",
+    "type": "expense",
+    "department": "finance",
+    "sensitivity": "MEDIUM",
+    "owner_id": "alice",
+    "tags": [],
+    "amount": "7200.00"
+  },
+  {
+    "id": "exp-1003",
+    "type": "expense",
+    "department": "finance",
+    "sensitivity": "MEDIUM",
+    "owner_id": "bob",
+    "tags": [],
+    "amount": "450.00"
+  },
+  {
+    "id": "payroll-2026-11",
+    "type": "payroll_export",
+    "department": "hr",
+    "sensitivity": "HIGH",
+    "owner_id": "carol",
+    "tags": []
+  },
+  {
+    "id": "ops-console-prod",
+    "type": "ops_console",
+    "department": "engineering",
+    "sensitivity": "HIGH",
+    "owner_id": "erin",
+    "tags": []
+  }
+]

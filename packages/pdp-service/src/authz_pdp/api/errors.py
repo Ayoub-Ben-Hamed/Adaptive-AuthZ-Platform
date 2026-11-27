@@ -1,0 +1,195 @@
+"""RFC 9457 Problem Details for every error. On the decision API each problem also says ``decision: DENY``."""
+
+import uuid
+from enum import StrEnum
+from typing import Any
+
+import structlog
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from authz_core.model import DomainValidationError
+
+log = structlog.get_logger(__name__)
+
+DECISION_PATH_PREFIX = "/api/v1/authorize"
+PROBLEM_JSON = "application/problem+json"
+
+
+class ErrorCode(StrEnum):
+    """Stable machine-readable error codes (``code`` member of a problem)."""
+
+    INVALID_REQUEST = "INVALID_REQUEST"
+    UNKNOWN_ATTRIBUTE = "UNKNOWN_ATTRIBUTE"
+    MALFORMED_JSON = "MALFORMED_JSON"
+    UNSUPPORTED_MEDIA_TYPE = "UNSUPPORTED_MEDIA_TYPE"
+    PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE"
+    NOT_FOUND = "NOT_FOUND"
+    METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
+    ENGINE_FAILURE = "ENGINE_FAILURE"
+
+
+class FieldError(BaseModel):
+    """One invalid field: dotted path and message."""
+
+    path: str
+    message: str
+
+
+class Problem(BaseModel):
+    """Problem Details body. ``decision`` is present only on the decision API."""
+
+    type: str
+    title: str
+    status: int
+    code: ErrorCode
+    detail: str | None = None
+    instance: str | None = None
+    decision: str | None = None
+    errors: list[FieldError] | None = None
+    error_id: str | None = None
+
+
+_STATUS = {
+    ErrorCode.INVALID_REQUEST: (400, "Invalid request"),
+    ErrorCode.UNKNOWN_ATTRIBUTE: (400, "Unknown attribute"),
+    ErrorCode.MALFORMED_JSON: (400, "Malformed JSON"),
+    ErrorCode.UNSUPPORTED_MEDIA_TYPE: (415, "Unsupported media type"),
+    ErrorCode.PAYLOAD_TOO_LARGE: (413, "Payload too large"),
+    ErrorCode.NOT_FOUND: (404, "Not found"),
+    ErrorCode.METHOD_NOT_ALLOWED: (405, "Method not allowed"),
+    ErrorCode.ENGINE_FAILURE: (500, "Engine failure"),
+}
+
+
+class ApiError(Exception):
+    """Raised by routes to return a problem with a given code."""
+
+    def __init__(
+        self, code: ErrorCode, detail: str | None = None, errors: list[FieldError] | None = None
+    ) -> None:
+        super().__init__(detail or code.value)
+        self.code = code
+        self.detail = detail
+        self.errors = errors
+
+
+def problem(
+    path: str,
+    code: ErrorCode,
+    detail: str | None = None,
+    errors: list[FieldError] | None = None,
+    error_id: str | None = None,
+) -> Problem:
+    """Build the problem body; the decision API always adds ``decision: DENY`` (fail closed)."""
+    status, title = _STATUS[code]
+    return Problem(
+        type=f"urn:authz:problem:{code.value.lower().replace('_', '-')}",
+        title=title,
+        status=status,
+        code=code,
+        detail=detail,
+        instance=path,
+        decision="DENY" if path.startswith(DECISION_PATH_PREFIX) else None,
+        errors=errors,
+        error_id=error_id,
+    )
+
+
+def problem_response(p: Problem, headers: dict[str, str] | None = None) -> JSONResponse:
+    """Serialize a problem with the RFC 9457 media type, omitting empty members."""
+    return JSONResponse(
+        p.model_dump(mode="json", exclude_none=True),
+        status_code=p.status,
+        media_type=PROBLEM_JSON,
+        headers=headers,
+    )
+
+
+def from_validation_error(exc: ValidationError, prefix: str = "") -> ApiError:
+    """Map Pydantic errors: any extra field means UNKNOWN_ATTRIBUTE, invalid JSON means MALFORMED_JSON."""
+    raw = exc.errors(include_url=False, include_input=False)
+    if any(e["type"] == "json_invalid" for e in raw):
+        return ApiError(ErrorCode.MALFORMED_JSON, "the body is not valid JSON")
+    fields = [
+        FieldError(
+            path=".".join(str(p) for p in (*([prefix] if prefix else []), *e["loc"])) or "body",
+            message=e["msg"],
+        )
+        for e in raw
+    ]
+    code = (
+        ErrorCode.UNKNOWN_ATTRIBUTE
+        if any(e["type"] == "extra_forbidden" for e in raw)
+        else ErrorCode.INVALID_REQUEST
+    )
+    detail = (
+        "properties not allowed in the request (attributes come from the PIP)"
+        if code is ErrorCode.UNKNOWN_ATTRIBUTE
+        else "the request does not match the schema"
+    )
+    return ApiError(code, detail, fields)
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    """Register handlers so every error path produces a Problem; unexpected exceptions never leak detail."""
+
+    @app.exception_handler(ApiError)
+    async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
+        return problem_response(problem(request.url.path, exc.code, exc.detail, exc.errors))
+
+    @app.exception_handler(DomainValidationError)
+    async def _domain_error(request: Request, exc: DomainValidationError) -> JSONResponse:
+        errors = [FieldError(path=exc.path, message=exc.message)]
+        body = problem(
+            request.url.path, ErrorCode.INVALID_REQUEST, "the request violates a domain rule", errors
+        )
+        return problem_response(body)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = {
+            404: ErrorCode.NOT_FOUND,
+            405: ErrorCode.METHOD_NOT_ALLOWED,
+            413: ErrorCode.PAYLOAD_TOO_LARGE,
+        }.get(exc.status_code, ErrorCode.INVALID_REQUEST)
+        return problem_response(problem(request.url.path, code), headers=dict(exc.headers or {}))
+
+    @app.exception_handler(Exception)
+    async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+        error_id = str(uuid.uuid4())
+        log.error("request_failed", error_id=error_id, path=request.url.path, exc_info=exc)
+        return problem_response(problem(request.url.path, ErrorCode.ENGINE_FAILURE, error_id=error_id))
+
+
+def problem_schema_examples() -> dict[str, Any]:
+    """Named OpenAPI examples of the decision API's error responses."""
+    path = DECISION_PATH_PREFIX
+    unknown = problem(
+        path,
+        ErrorCode.UNKNOWN_ATTRIBUTE,
+        "properties not allowed in the request (attributes come from the PIP)",
+        [FieldError(path="subject.department", message="Extra inputs are not permitted")],
+    )
+    invalid = problem(
+        path,
+        ErrorCode.INVALID_REQUEST,
+        "the request does not match the schema",
+        [FieldError(path="context.break_glass", message="Input should be a valid boolean")],
+    )
+    malformed = problem(path, ErrorCode.MALFORMED_JSON, "the body is not valid JSON")
+    failure = problem(path, ErrorCode.ENGINE_FAILURE, error_id="5f0c2a4e-8d7b-4f7e-9a51-2c1e1d0b9a33")
+
+    def dump(p: Problem) -> dict[str, Any]:
+        return p.model_dump(mode="json", exclude_none=True)
+
+    return {
+        "400": {
+            "unknown_attribute": {"summary": "Forged attribute", "value": dump(unknown)},
+            "invalid_request": {"summary": "Wrong type, no coercion", "value": dump(invalid)},
+            "malformed_json": {"summary": "Body is not JSON", "value": dump(malformed)},
+        },
+        "500": {"engine_failure": {"summary": "Unexpected error", "value": dump(failure)}},
+    }

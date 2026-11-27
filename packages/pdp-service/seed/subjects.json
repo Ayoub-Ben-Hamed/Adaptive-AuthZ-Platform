@@ -1,0 +1,154 @@
+[
+  {
+    "id": "alice",
+    "display_name": "Alice Martin",
+    "department": "finance",
+    "employment_type": "EMPLOYEE",
+    "employment_status": "ACTIVE",
+    "clearance": "MEDIUM",
+    "mfa_enrolled": true,
+    "break_glass_eligible": false,
+    "manager_id": "bob",
+    "groups": [
+      "employees",
+      "finance-analysts"
+    ],
+    "working_hours": {
+      "tz": "Europe/Paris",
+      "start": "07:00:00",
+      "end": "20:00:00"
+    }
+  },
+  {
+    "id": "bob",
+    "display_name": "Bob Durand",
+    "department": "finance",
+    "employment_type": "EMPLOYEE",
+    "employment_status": "ACTIVE",
+    "clearance": "HIGH",
+    "mfa_enrolled": true,
+    "break_glass_eligible": false,
+    "manager_id": null,
+    "groups": [
+      "employees",
+      "finance-managers",
+      "finance-directors"
+    ],
+    "working_hours": {
+      "tz": "Europe/Paris",
+      "start": "07:00:00",
+      "end": "20:00:00"
+    }
+  },
+  {
+    "id": "carol",
+    "display_name": "Carol Petit",
+    "department": "hr",
+    "employment_type": "EMPLOYEE",
+    "employment_status": "ACTIVE",
+    "clearance": "HIGH",
+    "mfa_enrolled": true,
+    "break_glass_eligible": false,
+    "manager_id": null,
+    "groups": [
+      "employees",
+      "payroll-admins"
+    ],
+    "working_hours": {
+      "tz": "Europe/Paris",
+      "start": "07:00:00",
+      "end": "20:00:00"
+    }
+  },
+  {
+    "id": "dave",
+    "display_name": "Dave Leroy",
+    "department": "finance",
+    "employment_type": "CONTRACTOR",
+    "employment_status": "ACTIVE",
+    "clearance": "LOW",
+    "mfa_enrolled": true,
+    "break_glass_eligible": false,
+    "manager_id": "bob",
+    "groups": [
+      "contractors"
+    ],
+    "working_hours": {
+      "tz": "Europe/Paris",
+      "start": "07:00:00",
+      "end": "20:00:00"
+    }
+  },
+  {
+    "id": "erin",
+    "display_name": "Erin Weber",
+    "department": "engineering",
+    "employment_type": "EMPLOYEE",
+    "employment_status": "ACTIVE",
+    "clearance": "MEDIUM",
+    "mfa_enrolled": true,
+    "break_glass_eligible": true,
+    "manager_id": null,
+    "groups": [
+      "employees",
+      "sre-oncall"
+    ],
+    "working_hours": {
+      "tz": "Europe/Berlin",
+      "start": "07:00:00",
+      "end": "20:00:00"
+    }
+  },
+  {
+    "id": "frank",
+    "display_name": "Frank Morel",
+    "department": "finance",
+    "employment_type": "EMPLOYEE",
+    "employment_status": "TERMINATED",
+    "clearance": "MEDIUM",
+    "mfa_enrolled": true,
+    "break_glass_eligible": false,
+    "manager_id": "bob",
+    "groups": [
+      "employees"
+    ],
+    "working_hours": {
+      "tz": "Europe/Paris",
+      "start": "07:00:00",
+      "end": "20:00:00"
+    }
+  },
+  {
+    "id": "grace",
+    "display_name": "Grace Lambert",
+    "department": "sales",
+    "employment_type": "EMPLOYEE",
+    "employment_status": "ACTIVE",
+    "clearance": "LOW",
+    "mfa_enrolled": false,
+    "break_glass_eligible": false,
+    "manager_id": null,
+    "groups": [
+      "employees"
+    ],
+    "working_hours": {
+      "tz": "Europe/Paris",
+      "start": "07:00:00",
+      "end": "20:00:00"
+    }
+  },
+  {
+    "id": "svc-reporting",
+    "display_name": "Reporting job",
+    "department": "finance",
+    "employment_type": "SERVICE",
+    "employment_status": "ACTIVE",
+    "clearance": "MEDIUM",
+    "mfa_enrolled": false,
+    "break_glass_eligible": false,
+    "manager_id": null,
+    "groups": [
+      "service-accounts"
+    ]
+  }
+]

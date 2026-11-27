@@ -1,0 +1,65 @@
+[
+  {
+    "id": "dev-alice-laptop",
+    "user_id": "alice",
+    "managed": true,
+    "label": "Alice corporate laptop",
+    "registered_at": "2026-10-01T09:00:00Z"
+  },
+  {
+    "id": "dev-alice-phone",
+    "user_id": "alice",
+    "managed": false,
+    "label": "Alice personal phone",
+    "registered_at": "2026-10-01T09:00:00Z"
+  },
+  {
+    "id": "dev-bob-laptop",
+    "user_id": "bob",
+    "managed": true,
+    "label": "Bob corporate laptop",
+    "registered_at": "2026-10-01T09:00:00Z"
+  },
+  {
+    "id": "dev-carol-laptop",
+    "user_id": "carol",
+    "managed": true,
+    "label": "Carol corporate laptop",
+    "registered_at": "2026-10-01T09:00:00Z"
+  },
+  {
+    "id": "dev-carol-home",
+    "user_id": "carol",
+    "managed": false,
+    "label": "Carol home PC",
+    "registered_at": "2026-10-01T09:00:00Z"
+  },
+  {
+    "id": "dev-dave-laptop",
+    "user_id": "dave",
+    "managed": false,
+    "label": "Dave contractor laptop",
+    "registered_at": "2026-10-01T09:00:00Z"
+  },
+  {
+    "id": "dev-erin-laptop",
+    "user_id": "erin",
+    "managed": true,
+    "label": "Erin corporate laptop",
+    "registered_at": "2026-10-01T09:00:00Z"
+  },
+  {
+    "id": "dev-frank-laptop",
+    "user_id": "frank",
+    "managed": true,
+    "label": "Frank corporate laptop",
+    "registered_at": "2026-10-01T09:00:00Z"
+  },
+  {
+    "id": "dev-grace-laptop",
+    "user_id": "grace",
+    "managed": false,
+    "label": "Grace laptop",
+    "registered_at": "2026-10-01T09:00:00Z"
+  }
+]

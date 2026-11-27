@@ -1,0 +1,127 @@
+"""SQLAlchemy Core tables. Alembic creates the schema; an integration test checks that both agree."""
+
+from enum import StrEnum
+
+from sqlalchemy import (
+    ARRAY,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    MetaData,
+    Numeric,
+    Table,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
+
+from authz_core.model import (
+    AuthEventType,
+    EmploymentStatus,
+    EmploymentType,
+    ResourceType,
+    Sensitivity,
+)
+
+metadata = MetaData(
+    naming_convention={
+        "pk": "pk_%(table_name)s",
+        "fk": "fk_%(table_name)s_%(column_0_name)s",
+        "ck": "ck_%(table_name)s_%(constraint_name)s",
+        "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    }
+)
+
+
+def _one_of(column: str, values: type[StrEnum]) -> str:
+    """CHECK constraint text listing the enum's values (text plus CHECK instead of a Postgres ENUM)."""
+    allowed = ", ".join(f"'{v.value}'" for v in values)
+    return f"{column} IN ({allowed})"
+
+
+departments = Table(
+    "departments",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("name", Text, nullable=False),
+)
+
+subjects = Table(
+    "subjects",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("display_name", Text, nullable=False),
+    Column("department_id", Text, ForeignKey("departments.id"), nullable=False),
+    Column("employment_type", Text, nullable=False),
+    Column("employment_status", Text, nullable=False),
+    Column("clearance", Text, nullable=False),
+    Column("mfa_enrolled", Boolean, nullable=False),
+    Column("break_glass_eligible", Boolean, nullable=False, server_default="false"),
+    Column("manager_id", Text, ForeignKey("subjects.id", deferrable=True, initially="DEFERRED")),
+    Column("groups", ARRAY(Text), nullable=False, server_default="{}"),
+    Column("working_hours", JSONB),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint(_one_of("employment_type", EmploymentType), name="employment_type"),
+    CheckConstraint(_one_of("employment_status", EmploymentStatus), name="employment_status"),
+    CheckConstraint(_one_of("clearance", Sensitivity), name="clearance"),
+    CheckConstraint("manager_id IS NULL OR manager_id <> id", name="not_own_manager"),
+    Index("ix_subjects_groups", "groups", postgresql_using="gin"),
+    Index("ix_subjects_manager_id", "manager_id"),
+)
+
+resources = Table(
+    "resources",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("type", Text, nullable=False),
+    Column("department_id", Text, ForeignKey("departments.id"), nullable=False),
+    Column("sensitivity", Text, nullable=False),
+    Column("owner_id", Text, ForeignKey("subjects.id"), nullable=False),
+    Column("owner_manager_id", Text, ForeignKey("subjects.id")),
+    Column("tags", ARRAY(Text), nullable=False, server_default="{}"),
+    Column("amount", Numeric(12, 2)),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint(_one_of("type", ResourceType), name="type"),
+    CheckConstraint(_one_of("sensitivity", Sensitivity), name="sensitivity"),
+    CheckConstraint("(type = 'expense') = (amount IS NOT NULL)", name="amount_only_on_expenses"),
+    CheckConstraint("amount IS NULL OR amount >= 0", name="amount_not_negative"),
+    Index("ix_resources_type_department_id", "type", "department_id"),
+    Index("ix_resources_owner_id", "owner_id"),
+)
+
+devices = Table(
+    "devices",
+    metadata,
+    Column("id", Text, primary_key=True),
+    Column("user_id", Text, ForeignKey("subjects.id"), nullable=False),
+    Column("managed", Boolean, nullable=False),
+    Column("label", Text, nullable=False),
+    Column("registered_at", DateTime(timezone=True), nullable=False),
+    Index("ix_devices_user_id", "user_id"),
+)
+
+auth_events = Table(
+    "auth_events",
+    metadata,
+    Column("event_id", UUID(as_uuid=True), primary_key=True),
+    Column("type", Text, nullable=False),
+    Column("user_id", Text, nullable=False),
+    Column("session_id", Text, nullable=False),
+    Column("ip", INET, nullable=False),
+    Column("device_id", Text),
+    Column("occurred_at", DateTime(timezone=True), nullable=False),
+    Column("received_at", DateTime(timezone=True), nullable=False),
+    Column("source", Text, nullable=False),
+    Column("user_agent", Text),
+    Column("network_type", Text),
+    Column("country", Text),
+    Column("status", Text, nullable=False),
+    Column("risk_after", JSONB),
+    CheckConstraint(_one_of("type", AuthEventType), name="type"),
+    CheckConstraint("status IN ('pending', 'applied', 'late')", name="status"),
+    Index("ix_auth_events_received_at", "received_at"),
+)
+Index("ix_auth_events_user_id_occurred_at", auth_events.c.user_id, auth_events.c.occurred_at.desc())

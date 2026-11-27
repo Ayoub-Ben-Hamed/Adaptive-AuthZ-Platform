@@ -1,0 +1,26 @@
+[project]
+name = "authz-pdp"
+version = "0.1.0"
+description = "Policy Decision Point service: decision API, PIP adapters, seed loader."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "authz-core",
+    "fastapi==0.165.0",
+    "uvicorn==0.54.0",
+    "pydantic-settings==2.16.3",
+    "sqlalchemy[asyncio]==2.1.9",
+    "asyncpg==0.32.0",
+    "alembic==1.20.1",
+    "redis==8.2.0",
+    "structlog==26.1.0",
+]
+
+[project.scripts]
+authz-pdp = "authz_pdp.cli:main"
+
+[tool.uv.sources]
+authz-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"

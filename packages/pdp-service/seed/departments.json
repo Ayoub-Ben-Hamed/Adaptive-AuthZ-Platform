@@ -1,0 +1,22 @@
+[
+  {
+    "id": "company",
+    "name": "Company-wide"
+  },
+  {
+    "id": "finance",
+    "name": "Finance"
+  },
+  {
+    "id": "hr",
+    "name": "Human Resources"
+  },
+  {
+    "id": "sales",
+    "name": "Sales"
+  },
+  {
+    "id": "engineering",
+    "name": "Engineering"
+  }
+]

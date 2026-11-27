@@ -1,0 +1,44 @@
+### Valid request: Module 1 answers DENY NOT_EVALUATED (expected output in docs/modules/01-setup-domain-model/verification.md)
+POST http://localhost:8080/api/v1/authorize
+Content-Type: application/json
+
+{
+  "subject": {"id": "alice"},
+  "resource": {"type": "document", "id": "fin-042"},
+  "action": "read",
+  "context": {
+    "ip": "198.51.100.10",
+    "session_id": "s-7f3a",
+    "device_id": "dev-alice-laptop",
+    "acr": "pwd",
+    "auth_time": "2026-11-23T08:55:00Z",
+    "channel": "web"
+  }
+}
+
+### Forged attribute: 400 UNKNOWN_ATTRIBUTE
+POST http://localhost:8080/api/v1/authorize
+Content-Type: application/json
+
+{
+  "subject": {"id": "alice", "department": "hr"},
+  "resource": {"type": "document", "id": "fin-042"},
+  "action": "read",
+  "context": {"ip": "198.51.100.10", "session_id": "s-7f3a", "acr": "pwd",
+              "auth_time": "2026-11-23T08:55:00Z", "channel": "web"}
+}
+
+### String instead of boolean: 400 INVALID_REQUEST (strict mode, no coercion)
+POST http://localhost:8080/api/v1/authorize
+Content-Type: application/json
+
+{
+  "subject": {"id": "alice"},
+  "resource": {"type": "document", "id": "fin-042"},
+  "action": "read",
+  "context": {"ip": "198.51.100.10", "session_id": "s-7f3a", "acr": "pwd",
+              "auth_time": "2026-11-23T08:55:00Z", "channel": "web", "break_glass": "true"}
+}
+
+### Readiness: Postgres, Redis, schema at head
+GET http://localhost:8080/health/ready
