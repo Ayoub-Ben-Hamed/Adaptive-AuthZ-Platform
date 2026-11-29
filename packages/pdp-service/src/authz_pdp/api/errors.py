@@ -36,6 +36,9 @@ class ErrorCode(StrEnum):
     VERSION_CONFLICT = "VERSION_CONFLICT"
     PRECONDITION_REQUIRED = "PRECONDITION_REQUIRED"
     NO_ACTIVE_RELEASE = "NO_ACTIVE_RELEASE"
+    FORBIDDEN = "FORBIDDEN"
+    EVENT_IN_FUTURE = "EVENT_IN_FUTURE"
+    RISK_UNAVAILABLE = "RISK_UNAVAILABLE"
 
 
 class FieldError(BaseModel):
@@ -75,6 +78,9 @@ _STATUS = {
     ErrorCode.VERSION_CONFLICT: (412, "Version conflict"),
     ErrorCode.PRECONDITION_REQUIRED: (428, "Precondition required"),
     ErrorCode.NO_ACTIVE_RELEASE: (503, "No active release"),
+    ErrorCode.FORBIDDEN: (403, "Forbidden"),
+    ErrorCode.EVENT_IN_FUTURE: (400, "Event in the future"),
+    ErrorCode.RISK_UNAVAILABLE: (503, "Risk state unavailable"),
 }
 
 

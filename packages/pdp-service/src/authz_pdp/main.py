@@ -17,21 +17,25 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from authz_core.model import AuthorizationRequest
+from authz_core.model import AuthEvent, AuthorizationRequest
 from authz_core.policy.model import NamedCondition, Policy
 from authz_pdp.adapters.ipintel import load_ip_table
 from authz_pdp.adapters.postgres.engine import create_engine
 from authz_pdp.adapters.postgres.repositories import (
     PostgresDeviceRegistry,
+    PostgresEventHistory,
     PostgresResourceSource,
     PostgresSubjectSource,
 )
-from authz_pdp.api import admin, authorize, health
+from authz_pdp.adapters.redis.risk_store import RedisRiskStateStore
+from authz_pdp.api import admin, authorize, events, health
 from authz_pdp.api.body_limit import BodyLimitMiddleware
 from authz_pdp.api.errors import install_error_handlers
 from authz_pdp.application.decision_service import DecisionService, PlaceholderDecisionService
+from authz_pdp.application.event_ingestion import EventIngestion
 from authz_pdp.application.policy_runtime import PolicyRuntime
 from authz_pdp.application.policy_service import PolicyService
+from authz_pdp.application.risk_service import RiskService
 from authz_pdp.logs import configure_logging
 from authz_pdp.seed.loader import load_seed
 from authz_pdp.settings import Env, Settings
@@ -71,6 +75,29 @@ def _probes(engine: AsyncEngine, redis: Redis, runtime: PolicyRuntime) -> dict[s
     return {"postgres": postgres, "schema": schema, "redis": redis_ping, "policies": policies}
 
 
+def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> PolicyService:
+    """Build the services that need the store clients and put them on ``app.state``."""
+    runtime: PolicyRuntime = app.state.policy_runtime
+    service = PolicyService(db, on_activate=runtime.swap)
+    subjects, devices = PostgresSubjectSource(db), PostgresDeviceRegistry(db)
+    risk = RiskService(
+        RedisRiskStateStore(redis),
+        subjects,
+        devices,
+        app.state.ip_table,
+        thresholds=settings.risk_thresholds(),
+    )
+    app.state.engine = db
+    app.state.redis = redis
+    app.state.policy_service = service
+    app.state.pip = (subjects, PostgresResourceSource(db), devices)
+    app.state.risk_service = risk
+    app.state.event_history = PostgresEventHistory(db)
+    app.state.event_ingestion = EventIngestion(app.state.event_history, risk)
+    app.state.probes = _probes(db, redis, runtime)
+    return service
+
+
 def create_app(
     settings: Settings,
     *,
@@ -90,16 +117,13 @@ def create_app(
             socket_connect_timeout=settings.store_timeout_seconds,
         )
         runtime: PolicyRuntime = app.state.policy_runtime
-        service = PolicyService(db, on_activate=runtime.swap)
-        app.state.engine = db
-        app.state.redis = redis
-        app.state.policy_service = service
-        app.state.pip = (PostgresSubjectSource(db), PostgresResourceSource(db), PostgresDeviceRegistry(db))
-        app.state.probes = _probes(db, redis, runtime)
+        service = _wire(app, settings, db, redis)
         if settings.seed_on_startup:
             await load_seed(db, settings.seed_dir)
         await runtime.refresh(service)
         reloader = asyncio.create_task(runtime.run(service, settings.policy_reload_seconds))
+        if settings.event_producer_api_key is None:
+            log.warning("event_api_disabled", reason="AUTHZ_EVENT_PRODUCER_API_KEY not set")
         if settings.admin_password is None:
             log.warning("admin_api_disabled", reason="AUTHZ_ADMIN_USER or AUTHZ_ADMIN_PASSWORD not set")
         log.info("pdp_started", env=settings.env.value)
@@ -132,6 +156,7 @@ def create_app(
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.include_router(authorize.router)
     app.include_router(admin.router)
+    app.include_router(events.router)
     app.include_router(health.router)
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]
     return app
@@ -144,14 +169,20 @@ def _openapi(app: FastAPI) -> dict[str, Any]:
     doc = get_openapi(title=app.title, version=app.version, routes=app.routes)
     schemas = doc.setdefault("components", {}).setdefault("schemas", {})
     # Bodies read from the raw request (ADR-030) are not known to FastAPI: add their schemas here.
-    for model in (AuthorizationRequest, Policy, NamedCondition, admin.EvaluateIn):
+    for model in (AuthorizationRequest, Policy, NamedCondition, admin.EvaluateIn, AuthEvent):
         schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
         schemas.update(schema.pop("$defs", {}))
         schemas[model.__name__] = schema
-    doc["components"]["securitySchemes"] = {"adminBasic": {"type": "http", "scheme": "basic"}}
+    doc["components"]["securitySchemes"] = {
+        "adminBasic": {"type": "http", "scheme": "basic"},
+        "producerKey": {"type": "apiKey", "in": "header", "name": "X-Api-Key"},
+    }
     for path, operations in doc["paths"].items():
         if path.startswith("/api/v1/admin"):
             for operation in operations.values():
                 operation["security"] = [{"adminBasic": []}]
+        if path == "/api/v1/events":
+            for operation in operations.values():
+                operation["security"] = [{"producerKey": []}]
     app.openapi_schema = doc
     return doc

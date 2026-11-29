@@ -138,6 +138,101 @@
         "title": "AnyOf",
         "type": "object"
       },
+      "AuthEvent": {
+        "additionalProperties": false,
+        "description": "One event. ``event_id`` makes redelivery idempotent; ``occurred_at`` is the producer's clock.",
+        "properties": {
+          "device_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Id"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "ip": {
+            "examples": [
+              "198.51.100.10"
+            ],
+            "format": "ip",
+            "title": "Ip",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "title": "Source",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AuthEventType"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "User Agent"
+          },
+          "user_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "type",
+          "user_id",
+          "session_id",
+          "ip",
+          "occurred_at",
+          "source"
+        ],
+        "title": "AuthEvent",
+        "type": "object"
+      },
+      "AuthEventType": {
+        "description": "Authentication and session events consumed by the risk engine (Module 3).",
+        "enum": [
+          "LOGIN_SUCCESS",
+          "LOGIN_FAILURE",
+          "MFA_SUCCESS",
+          "MFA_FAILURE",
+          "STEP_UP_SUCCESS",
+          "TOKEN_REFRESH",
+          "SENSITIVE_ACTION",
+          "DEVICE_REGISTRATION",
+          "LOGOUT"
+        ],
+        "title": "AuthEventType",
+        "type": "string"
+      },
       "AuthorizationRequest": {
         "additionalProperties": false,
         "description": "``POST /api/v1/authorize`` body. Unknown properties anywhere are rejected (forged attributes).",
@@ -427,7 +522,10 @@
           "STILL_REFERENCED",
           "VERSION_CONFLICT",
           "PRECONDITION_REQUIRED",
-          "NO_ACTIVE_RELEASE"
+          "NO_ACTIVE_RELEASE",
+          "FORBIDDEN",
+          "EVENT_IN_FUTURE",
+          "RISK_UNAVAILABLE"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -532,6 +630,40 @@
           "trace"
         ],
         "title": "EvaluationOut",
+        "type": "object"
+      },
+      "EventAccepted": {
+        "description": "Result of one event: ``applied`` (202), ``late`` (202, stored, not applied), ``duplicate`` (200).",
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "applied",
+              "late",
+              "duplicate"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "status"
+        ],
+        "title": "EventAccepted",
         "type": "object"
       },
       "Exists": {
@@ -1450,6 +1582,32 @@
         "title": "RiskLevel",
         "type": "string"
       },
+      "RiskOut": {
+        "description": "The session's risk right after the event.",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "rules": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rules",
+            "type": "object"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "level",
+          "rules"
+        ],
+        "title": "RiskOut",
+        "type": "object"
+      },
       "RiskSummary": {
         "description": "Session risk at decision time.",
         "properties": {
@@ -1830,6 +1988,11 @@
       "adminBasic": {
         "scheme": "basic",
         "type": "http"
+      },
+      "producerKey": {
+        "in": "header",
+        "name": "X-Api-Key",
+        "type": "apiKey"
       }
     }
   },
@@ -4043,6 +4206,117 @@
         "summary": "Decide ALLOW, STEP_UP or DENY for one request",
         "tags": [
           "decision"
+        ]
+      }
+    },
+    "/api/v1/events": {
+      "post": {
+        "description": "Record the event once, apply it to the risk state once, return the session's new score.",
+        "operationId": "post_event_api_v1_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "login": {
+                  "value": {
+                    "device_id": "dev-alice-laptop",
+                    "event_id": "6f1d0c2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f",
+                    "ip": "198.51.100.10",
+                    "occurred_at": "2026-11-23T08:55:00Z",
+                    "session_id": "s-7f3a",
+                    "source": "demo-app",
+                    "type": "LOGIN_SUCCESS",
+                    "user_id": "alice"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AuthEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAccepted"
+                }
+              }
+            },
+            "description": "Duplicate event id: nothing changed"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "producerKey": []
+          }
+        ],
+        "summary": "Post Event",
+        "tags": [
+          "events"
         ]
       }
     },

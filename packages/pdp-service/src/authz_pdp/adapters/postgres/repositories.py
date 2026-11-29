@@ -3,8 +3,9 @@
 import json
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
-from sqlalchemy import RowMapping, select
+from sqlalchemy import RowMapping, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -131,6 +132,48 @@ class PostgresEventHistory:
         async with self._engine.begin() as conn:
             result = await conn.execute(statement)
         return result.rowcount == 1
+
+    async def status(self, event_id: UUID) -> str | None:
+        """``pending``, ``applied`` or ``late``; None if the event was never received."""
+        query = select(auth_events.c.status).where(auth_events.c.event_id == event_id)
+        async with self._engine.connect() as conn:
+            value: str | None = (await conn.execute(query)).scalar_one_or_none()
+        return value
+
+    async def mark_applied(self, event_id: UUID, risk_after: dict[str, Any]) -> None:
+        """Record that the event reached the risk state, with the session's assessment right after it."""
+        statement = (
+            update(auth_events)
+            .where(auth_events.c.event_id == event_id)
+            .values(status="applied", risk_after=risk_after)
+        )
+        async with self._engine.begin() as conn:
+            await conn.execute(statement)
+
+    async def history(self, user_id: str, limit: int = 20) -> list[dict[str, Any]]:
+        """Recent events of a user with status and score, newest event time first (for the admin API)."""
+        query = (
+            select(auth_events)
+            .where(auth_events.c.user_id == user_id)
+            .order_by(auth_events.c.occurred_at.desc())
+            .limit(limit)
+        )
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(query)).mappings().all()
+        return [
+            {
+                "event_id": str(r["event_id"]),
+                "type": r["type"],
+                "session_id": r["session_id"],
+                "ip": str(r["ip"]),
+                "device_id": r["device_id"],
+                "occurred_at": r["occurred_at"].isoformat(),
+                "received_at": r["received_at"].isoformat(),
+                "status": r["status"],
+                "risk_after": r["risk_after"],
+            }
+            for r in rows
+        ]
 
     async def latest_for_user(self, user_id: str, limit: int = 20) -> list[AuthEvent]:
         """Most recent events of a user by event time (index ``ix_auth_events_user_id_occurred_at``)."""
