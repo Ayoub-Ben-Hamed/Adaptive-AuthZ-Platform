@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from authz_core.model import AuthorizationRequest
 from authz_core.policy.model import NamedCondition, Policy
+from authz_pdp.adapters.ipintel import load_ip_table
 from authz_pdp.adapters.postgres.engine import create_engine
 from authz_pdp.adapters.postgres.repositories import (
     PostgresDeviceRegistry,
@@ -126,6 +127,7 @@ def create_app(
     app.state.clock = clock
     app.state.probes = {}
     app.state.policy_runtime = PolicyRuntime()
+    app.state.ip_table = load_ip_table(settings.seed_dir / "ip-intel.json")
     install_error_handlers(app)
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.include_router(authorize.router)

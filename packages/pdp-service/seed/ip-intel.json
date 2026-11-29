@@ -1,0 +1,98 @@
+[
+  {
+    "cidr": "198.51.100.0/26",
+    "network_type": "CORPORATE",
+    "reputation": "OK",
+    "label": "Paris office",
+    "country": "FR",
+    "lat": 48.8566,
+    "lon": 2.3522
+  },
+  {
+    "cidr": "198.51.100.128/26",
+    "network_type": "CORPORATE_VPN",
+    "reputation": "OK",
+    "label": "Corporate VPN egress, New York",
+    "country": "US",
+    "lat": 40.7128,
+    "lon": -74.006
+  },
+  {
+    "cidr": "198.51.100.66/32",
+    "network_type": "TOR",
+    "reputation": "BAD",
+    "label": "Tor exit node"
+  },
+  {
+    "cidr": "203.0.113.10/32",
+    "network_type": "RESIDENTIAL",
+    "reputation": "OK",
+    "label": "Home, Paris",
+    "country": "FR",
+    "lat": 48.8566,
+    "lon": 2.3522
+  },
+  {
+    "cidr": "203.0.113.20/32",
+    "network_type": "RESIDENTIAL",
+    "reputation": "OK",
+    "label": "Home, Berlin",
+    "country": "DE",
+    "lat": 52.52,
+    "lon": 13.405
+  },
+  {
+    "cidr": "203.0.113.30/32",
+    "network_type": "RESIDENTIAL",
+    "reputation": "OK",
+    "label": "Residential, Sao Paulo",
+    "country": "BR",
+    "lat": -23.5505,
+    "lon": -46.6333
+  },
+  {
+    "cidr": "203.0.113.40/32",
+    "network_type": "RESIDENTIAL",
+    "reputation": "OK",
+    "label": "Hotel, Tokyo",
+    "country": "JP",
+    "lat": 35.6762,
+    "lon": 139.6503
+  },
+  {
+    "cidr": "203.0.113.66/32",
+    "network_type": "RESIDENTIAL",
+    "reputation": "BAD",
+    "label": "Residential, Lagos (bad reputation)",
+    "country": "NG",
+    "lat": 6.5244,
+    "lon": 3.3792
+  },
+  {
+    "cidr": "203.0.113.200/29",
+    "network_type": "HOSTING",
+    "reputation": "OK",
+    "label": "Data center, Frankfurt (hosting provider)",
+    "country": "DE",
+    "lat": 50.1109,
+    "lon": 8.6821
+  },
+  {
+    "cidr": "192.0.2.0/24",
+    "network_type": "MOBILE",
+    "reputation": "OK",
+    "label": "Mobile carrier, Paris",
+    "country": "FR",
+    "lat": 48.8566,
+    "lon": 2.3522
+  },
+  {
+    "cidr": "10.20.0.0/16",
+    "network_type": "CORPORATE",
+    "reputation": "OK",
+    "label": "Internal data center",
+    "country": "FR",
+    "lat": 48.8566,
+    "lon": 2.3522
+  }
+]

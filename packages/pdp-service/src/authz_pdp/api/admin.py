@@ -406,6 +406,7 @@ async def evaluate_request(request: Request, service: Service) -> EvaluationOut:
         await resources.get(req.resource.type, req.resource.id),
         await devices.get(req.context.device_id) if req.context.device_id else None,
         now,
+        network=request.app.state.ip_table.lookup(req.context.ip),
     )
     return _evaluation_out(evaluate(release, attrs), encode_attributes(attrs))
 

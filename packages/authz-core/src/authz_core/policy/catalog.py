@@ -13,6 +13,7 @@ from authz_core.model.enums import (
     ResourceType,
     Sensitivity,
 )
+from authz_core.pip.ipintel import NetworkType
 
 
 class Kind(StrEnum):
@@ -79,5 +80,7 @@ CATALOG: Mapping[str, AttrType] = {
     "env.device_id": STRING,
     "env.device_known": BOOL,
     "env.device_managed": BOOL,
+    "env.network_type": _enum(NetworkType),
+    "env.country": STRING,
 }
 """Exactly the paths ``build_attributes`` can produce (a test compares the two)."""

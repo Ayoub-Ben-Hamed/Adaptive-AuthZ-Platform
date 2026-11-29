@@ -20,6 +20,7 @@ from authz_core.model import (
 )
 from authz_core.model.enums import Action
 from authz_core.pip import build_attributes
+from authz_core.pip.ipintel import IpInfo, Location, NetworkType, Reputation
 from authz_core.policy.catalog import CATALOG
 from authz_core.policy.compiled import CCompare, CNot
 from authz_core.policy.compiler import CompileError, VersionedPolicy, compile_policy, compile_release
@@ -98,7 +99,8 @@ def test_catalog_lists_exactly_the_paths_build_attributes_produces() -> None:
             }
         )
     )
-    bag = build_attributes(request, subject, resource, device, now)
+    network = IpInfo(NetworkType.CORPORATE, Reputation.OK, Location(48.8566, 2.3522, "FR"), "Paris office")
+    bag = build_attributes(request, subject, resource, device, now, network=network)
     assert set(bag) == set(CATALOG)
 
 

@@ -6,6 +6,7 @@ from decimal import Decimal
 from ipaddress import IPv4Address, IPv6Address
 
 from authz_core.model import AuthorizationRequest, Device, Resource, Subject
+from authz_core.pip.ipintel import IpInfo
 
 type AttributeValue = str | int | bool | Decimal | datetime | IPv4Address | IPv6Address | frozenset[str]
 """The closed set of value types a policy can compare."""
@@ -43,12 +44,15 @@ def build_attributes(
     resource: Resource | None,
     device: Device | None,
     now: datetime,
+    *,
+    network: IpInfo | None = None,
 ) -> Attributes:
     """Merge the PEP's request with PIP lookups. Trust rules (plan.md section 4.2):
 
     - From the PEP: ids, ``env.ip``, ``env.device_id``, ``env.acr``, ``env.channel``, break-glass fields.
     - From the PIP: every other subject and resource attribute, and whether the device is managed.
     - From the PDP clock: ``env.time`` and ``env.auth_age_seconds``.
+    - From the IP table, looked up on ``env.ip``: ``env.network_type`` and ``env.country`` (if known).
     """
     ctx = request.context
     values: dict[str, AttributeValue] = {
@@ -67,6 +71,10 @@ def build_attributes(
         values["env.ticket_id"] = ctx.ticket_id
     if ctx.device_id is not None:
         values["env.device_id"] = ctx.device_id
+    if network is not None:
+        values["env.network_type"] = network.network_type.value
+        if network.country is not None:
+            values["env.country"] = network.country
 
     if subject is not None and subject.id == request.subject.id:
         values |= _subject_values(subject)
