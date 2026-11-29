@@ -1,0 +1,103 @@
+{
+  "id": "sim-5-vpn-user",
+  "description": "erin works from home in Berlin, through the corporate VPN, then a commercial VPN: never compared by R3.",
+  "steps": [
+    {
+      "at": "2026-11-23T06:00:00Z",
+      "label": "07:00 Berlin: home login and MFA",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "erin",
+          "session_id": "s-erin-home",
+          "ip": "203.0.113.20",
+          "device_id": "dev-erin-laptop"
+        },
+        {
+          "type": "MFA_SUCCESS",
+          "user_id": "erin",
+          "session_id": "s-erin-home",
+          "ip": "203.0.113.20",
+          "device_id": "dev-erin-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "erin",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-erin-home"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T06:30:00Z",
+      "label": "07:30 Berlin: corporate VPN, egress in New York",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "erin",
+          "session_id": "s-erin-vpn",
+          "ip": "198.51.100.130",
+          "device_id": "dev-erin-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "erin",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-erin-vpn"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T07:00:00Z",
+      "label": "08:00 Berlin: commercial VPN (hosting provider)",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "erin",
+          "session_id": "s-erin-cloud",
+          "ip": "203.0.113.201",
+          "device_id": "dev-erin-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "erin",
+          "score": 20,
+          "level": "LOW",
+          "rules": {
+            "R5": 20
+          },
+          "session_id": "s-erin-cloud"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T08:00:00Z",
+      "label": "09:00 Berlin: back to home, new login",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "erin",
+          "session_id": "s-erin-home2",
+          "ip": "203.0.113.20",
+          "device_id": "dev-erin-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "erin",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-erin-home2"
+        }
+      ]
+    }
+  ]
+}

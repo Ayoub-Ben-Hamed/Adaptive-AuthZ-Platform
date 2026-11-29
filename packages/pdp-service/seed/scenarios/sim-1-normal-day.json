@@ -1,0 +1,149 @@
+{
+  "id": "sim-1-normal-day",
+  "description": "A normal working day for alice: two typos, office login with MFA, documents, refresh, logout. Stays at 0.",
+  "steps": [
+    {
+      "at": "2026-11-23T06:58:00Z",
+      "label": "07:58 Paris: two typos before signing in",
+      "events": [
+        {
+          "type": "LOGIN_FAILURE",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10",
+          "at": "2026-11-23T06:57:30Z"
+        },
+        {
+          "type": "LOGIN_FAILURE",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-alice"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T07:00:00Z",
+      "label": "08:00 Paris: office login on the registered laptop",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10",
+          "device_id": "dev-alice-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-alice"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T07:01:00Z",
+      "label": "08:01 Paris: MFA",
+      "events": [
+        {
+          "type": "MFA_SUCCESS",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10",
+          "device_id": "dev-alice-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-alice"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T10:30:00Z",
+      "label": "11:30 Paris: six MEDIUM documents over the morning",
+      "events": [
+        {
+          "type": "SENSITIVE_ACTION",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10",
+          "device_id": "dev-alice-laptop",
+          "at": "2026-11-23T08:00:00Z",
+          "repeat": {
+            "count": 6,
+            "every_seconds": 1800
+          }
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-alice"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T11:00:00Z",
+      "label": "12:00 Paris: token refresh",
+      "events": [
+        {
+          "type": "TOKEN_REFRESH",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10",
+          "device_id": "dev-alice-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-alice"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T16:00:00Z",
+      "label": "17:00 Paris: logout",
+      "events": [
+        {
+          "type": "LOGOUT",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10",
+          "device_id": "dev-alice-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-alice"
+        }
+      ]
+    }
+  ]
+}

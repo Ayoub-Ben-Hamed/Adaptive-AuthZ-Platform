@@ -1,0 +1,198 @@
+{
+  "id": "sim-6-insider-abuse",
+  "description": "bob, legitimately signed in, reads documents faster and faster. Step-up does not lower behavior risk.",
+  "steps": [
+    {
+      "at": "2026-11-23T08:00:00Z",
+      "label": "09:00 Paris: office login and MFA",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "bob",
+          "session_id": "s-bob",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop"
+        },
+        {
+          "type": "MFA_SUCCESS",
+          "user_id": "bob",
+          "session_id": "s-bob",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-bob"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T08:09:40Z",
+      "label": "09:09 Paris: 9 documents in 40 s",
+      "events": [
+        {
+          "type": "SENSITIVE_ACTION",
+          "user_id": "bob",
+          "session_id": "s-bob",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop",
+          "at": "2026-11-23T08:09:00Z",
+          "repeat": {
+            "count": 9,
+            "every_seconds": 5
+          }
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-bob"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T08:10:00Z",
+      "label": "09:10 Paris: the 10th",
+      "events": [
+        {
+          "type": "SENSITIVE_ACTION",
+          "user_id": "bob",
+          "session_id": "s-bob",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 20,
+          "level": "LOW",
+          "rules": {
+            "R6": 20
+          },
+          "session_id": "s-bob"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T08:11:45Z",
+      "label": "09:11 Paris: 10 more",
+      "events": [
+        {
+          "type": "SENSITIVE_ACTION",
+          "user_id": "bob",
+          "session_id": "s-bob",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop",
+          "at": "2026-11-23T08:11:00Z",
+          "repeat": {
+            "count": 10,
+            "every_seconds": 5
+          }
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 40,
+          "level": "MEDIUM",
+          "rules": {
+            "R6": 40
+          },
+          "session_id": "s-bob"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T08:12:42Z",
+      "label": "09:12 Paris: 15 more, 35 in 5 min",
+      "events": [
+        {
+          "type": "SENSITIVE_ACTION",
+          "user_id": "bob",
+          "session_id": "s-bob",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop",
+          "at": "2026-11-23T08:12:00Z",
+          "repeat": {
+            "count": 15,
+            "every_seconds": 3
+          }
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 60,
+          "level": "HIGH",
+          "rules": {
+            "R6": 60
+          },
+          "session_id": "s-bob"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T08:13:00Z",
+      "label": "09:13 Paris: step-up",
+      "events": [
+        {
+          "type": "STEP_UP_SUCCESS",
+          "user_id": "bob",
+          "session_id": "s-bob",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 60,
+          "level": "HIGH",
+          "rules": {
+            "R6": 60
+          },
+          "session_id": "s-bob"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T08:15:30Z",
+      "label": "09:15 Paris: the window slides past the first 10",
+      "events": [],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 40,
+          "level": "MEDIUM",
+          "rules": {
+            "R6": 40
+          },
+          "session_id": "s-bob"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T08:30:00Z",
+      "label": "09:30 Paris: quiet",
+      "events": [],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-bob"
+        }
+      ]
+    }
+  ]
+}

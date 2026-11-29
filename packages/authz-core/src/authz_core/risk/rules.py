@@ -131,12 +131,20 @@ class ImpossibleTravel:
         login = next((x for x in ctx.user.logins if x.event_id == session.login_event), None)
         if login is None:
             return Contribution(self.id, 0, "no login recorded for this session")
-        # The latest other login up to this one; equal times count (two logins at the same instant from
-        # two continents is infinite speed, not "no previous login").
-        earlier = (x for x in ctx.user.logins if x.at <= login.at and x.event_id != login.event_id)
+        if _reliable(ctx.ips.lookup(login.ip)) is None:
+            kind = ctx.ips.lookup(login.ip).network_type.value
+            return Contribution(self.id, 0, f"login location not reliable ({kind})")
+        # The latest other login up to this one whose location is reliable. Equal times count (two logins
+        # at the same instant on two continents is infinite speed). Skipping VPN, hosting and unknown
+        # logins means one VPN login in between cannot hide a jump between two real locations.
+        earlier = (
+            x
+            for x in ctx.user.logins
+            if x.at <= login.at and x.event_id != login.event_id and _reliable(ctx.ips.lookup(x.ip))
+        )
         previous = max(earlier, key=lambda x: x.at, default=None)
         if previous is None:
-            return Contribution(self.id, 0, "first known login of the user")
+            return Contribution(self.id, 0, "no earlier login from a reliable location")
         return self._travel(ctx, settings, previous, login)
 
     def _travel(

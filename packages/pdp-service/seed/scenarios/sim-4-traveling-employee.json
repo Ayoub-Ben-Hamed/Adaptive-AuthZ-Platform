@@ -1,0 +1,105 @@
+{
+  "id": "sim-4-traveling-employee",
+  "description": "bob flies from Paris to Tokyo: 694 km/h is possible, only the hour looks odd until he steps up.",
+  "steps": [
+    {
+      "at": "2026-11-23T07:00:00Z",
+      "label": "08:00 Paris: office login and MFA",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "bob",
+          "session_id": "s-bob-paris",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop"
+        },
+        {
+          "type": "MFA_SUCCESS",
+          "user_id": "bob",
+          "session_id": "s-bob-paris",
+          "ip": "198.51.100.10",
+          "device_id": "dev-bob-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-bob-paris"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T21:00:00Z",
+      "label": "06:00 Tokyo (22:00 Paris): login from the hotel, 14 h later",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "bob",
+          "session_id": "s-bob-tokyo",
+          "ip": "203.0.113.40",
+          "device_id": "dev-bob-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 10,
+          "level": "LOW",
+          "rules": {
+            "R4": 10
+          },
+          "session_id": "s-bob-tokyo"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-24T00:30:00Z",
+      "label": "09:30 Tokyo (01:30 Paris): working, token refresh",
+      "events": [
+        {
+          "type": "TOKEN_REFRESH",
+          "user_id": "bob",
+          "session_id": "s-bob-tokyo",
+          "ip": "203.0.113.40",
+          "device_id": "dev-bob-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 10,
+          "level": "LOW",
+          "rules": {
+            "R4": 10
+          },
+          "session_id": "s-bob-tokyo"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-24T00:35:00Z",
+      "label": "09:35 Tokyo: step-up",
+      "events": [
+        {
+          "type": "STEP_UP_SUCCESS",
+          "user_id": "bob",
+          "session_id": "s-bob-tokyo",
+          "ip": "203.0.113.40",
+          "device_id": "dev-bob-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "bob",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-bob-tokyo"
+        }
+      ]
+    }
+  ]
+}

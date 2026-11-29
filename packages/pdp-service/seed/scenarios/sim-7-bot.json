@@ -1,0 +1,93 @@
+{
+  "id": "sim-7-bot",
+  "description": "A bot with alice's password scrapes documents from a hosting provider at 03:00.",
+  "steps": [
+    {
+      "at": "2026-11-23T02:00:00Z",
+      "label": "03:00 Paris: login from hosting, no device",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "alice",
+          "session_id": "s-bot",
+          "ip": "203.0.113.201"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 50,
+          "level": "MEDIUM",
+          "rules": {
+            "R2": 20,
+            "R4": 10,
+            "R5": 20
+          },
+          "session_id": "s-bot"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T02:01:20Z",
+      "label": "03:01 Paris: 10 documents in 20 s",
+      "events": [
+        {
+          "type": "SENSITIVE_ACTION",
+          "user_id": "alice",
+          "session_id": "s-bot",
+          "ip": "203.0.113.201",
+          "at": "2026-11-23T02:01:00Z",
+          "repeat": {
+            "count": 10,
+            "every_seconds": 2
+          }
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 70,
+          "level": "HIGH",
+          "rules": {
+            "R2": 20,
+            "R4": 10,
+            "R5": 20,
+            "R6": 20
+          },
+          "session_id": "s-bot"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T02:01:50Z",
+      "label": "03:01 Paris: 20 more in 20 s",
+      "events": [
+        {
+          "type": "SENSITIVE_ACTION",
+          "user_id": "alice",
+          "session_id": "s-bot",
+          "ip": "203.0.113.201",
+          "at": "2026-11-23T02:01:30Z",
+          "repeat": {
+            "count": 20,
+            "every_seconds": 1
+          }
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 100,
+          "level": "CRITICAL",
+          "rules": {
+            "R2": 20,
+            "R4": 10,
+            "R5": 20,
+            "R6": 60
+          },
+          "session_id": "s-bot"
+        }
+      ]
+    }
+  ]
+}

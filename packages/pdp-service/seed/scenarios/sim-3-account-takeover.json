@@ -1,0 +1,107 @@
+{
+  "id": "sim-3-account-takeover",
+  "description": "alice works in Paris; an attacker logs in from Sao Paulo and tries MFA. Per-user failures reach both sessions.",
+  "steps": [
+    {
+      "at": "2026-11-23T08:00:00Z",
+      "label": "09:00 Paris: alice office login and MFA",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10",
+          "device_id": "dev-alice-laptop"
+        },
+        {
+          "type": "MFA_SUCCESS",
+          "user_id": "alice",
+          "session_id": "s-alice",
+          "ip": "198.51.100.10",
+          "device_id": "dev-alice-laptop"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-alice"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T09:30:00Z",
+      "label": "10:30 Paris: attacker login from Sao Paulo, unknown device",
+      "events": [
+        {
+          "type": "LOGIN_SUCCESS",
+          "user_id": "alice",
+          "session_id": "s-evil",
+          "ip": "203.0.113.30",
+          "device_id": "dev-evil"
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 60,
+          "level": "HIGH",
+          "rules": {
+            "R2": 20,
+            "R3": 40
+          },
+          "session_id": "s-evil"
+        },
+        {
+          "user_id": "alice",
+          "score": 0,
+          "level": "LOW",
+          "rules": {},
+          "session_id": "s-alice"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-23T09:32:00Z",
+      "label": "10:32 Paris: three MFA failures on the attacker's session",
+      "events": [
+        {
+          "type": "MFA_FAILURE",
+          "user_id": "alice",
+          "session_id": "s-evil",
+          "ip": "203.0.113.30",
+          "device_id": "dev-evil",
+          "at": "2026-11-23T09:31:00Z",
+          "repeat": {
+            "count": 3,
+            "every_seconds": 30
+          }
+        }
+      ],
+      "expect": [
+        {
+          "user_id": "alice",
+          "score": 85,
+          "level": "CRITICAL",
+          "rules": {
+            "R1": 25,
+            "R2": 20,
+            "R3": 40
+          },
+          "session_id": "s-evil"
+        },
+        {
+          "user_id": "alice",
+          "score": 25,
+          "level": "LOW",
+          "rules": {
+            "R1": 25
+          },
+          "session_id": "s-alice"
+        }
+      ]
+    }
+  ]
+}

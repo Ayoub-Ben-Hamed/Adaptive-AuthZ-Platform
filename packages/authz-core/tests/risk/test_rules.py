@@ -233,6 +233,16 @@ def test_r3_each_step_up_after_the_login_halves_it() -> None:
         )
 
 
+def test_r3_a_vpn_login_in_between_does_not_hide_the_jump() -> None:
+    logins = (
+        login("e1", OFFICE, NOW - timedelta(minutes=30), "s-0"),
+        login("e2", VPN_NY, NOW - timedelta(minutes=20), "s-2"),
+        login("e3", SAO_PAULO, NOW),
+    )
+    contribution = ImpossibleTravel().contribution(ctx(logins=logins, ip=SAO_PAULO), S)
+    assert (contribution.points, contribution.details["from"]) == (40, "Paris office")
+
+
 def test_r3_only_the_session_s_own_login_counts() -> None:
     """alice's own session (the first login) is not flagged by the attacker's later login."""
     logins = (
