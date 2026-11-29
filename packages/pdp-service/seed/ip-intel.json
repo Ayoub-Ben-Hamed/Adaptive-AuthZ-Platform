@@ -69,6 +69,15 @@
     "lon": 3.3792
   },
   {
+    "cidr": "203.0.113.50/32",
+    "network_type": "RESIDENTIAL",
+    "reputation": "OK",
+    "label": "Residential, New York",
+    "country": "US",
+    "lat": 40.7128,
+    "lon": -74.006
+  },
+  {
     "cidr": "203.0.113.200/29",
     "network_type": "HOSTING",
     "reputation": "OK",
