@@ -1,0 +1,837 @@
+{
+  "$defs": {
+    "Action": {
+      "description": "Operation requested on a resource.",
+      "enum": [
+        "read",
+        "create",
+        "update",
+        "delete",
+        "approve",
+        "export",
+        "admin"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "All": {
+      "additionalProperties": false,
+      "description": "Kleene AND of its children.",
+      "properties": {
+        "all": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/All"
+              },
+              {
+                "$ref": "#/$defs/AnyOf"
+              },
+              {
+                "$ref": "#/$defs/Not"
+              },
+              {
+                "$ref": "#/$defs/Ref"
+              },
+              {
+                "$ref": "#/$defs/Compare"
+              },
+              {
+                "$ref": "#/$defs/InList"
+              },
+              {
+                "$ref": "#/$defs/Contains"
+              },
+              {
+                "$ref": "#/$defs/ContainsSet"
+              },
+              {
+                "$ref": "#/$defs/Matches"
+              },
+              {
+                "$ref": "#/$defs/InCidr"
+              },
+              {
+                "$ref": "#/$defs/Exists"
+              },
+              {
+                "$ref": "#/$defs/InTimeWindow"
+              }
+            ]
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "All",
+          "type": "array"
+        }
+      },
+      "required": [
+        "all"
+      ],
+      "title": "All",
+      "type": "object"
+    },
+    "AnyOf": {
+      "additionalProperties": false,
+      "description": "Kleene OR of its children.",
+      "properties": {
+        "any": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/All"
+              },
+              {
+                "$ref": "#/$defs/AnyOf"
+              },
+              {
+                "$ref": "#/$defs/Not"
+              },
+              {
+                "$ref": "#/$defs/Ref"
+              },
+              {
+                "$ref": "#/$defs/Compare"
+              },
+              {
+                "$ref": "#/$defs/InList"
+              },
+              {
+                "$ref": "#/$defs/Contains"
+              },
+              {
+                "$ref": "#/$defs/ContainsSet"
+              },
+              {
+                "$ref": "#/$defs/Matches"
+              },
+              {
+                "$ref": "#/$defs/InCidr"
+              },
+              {
+                "$ref": "#/$defs/Exists"
+              },
+              {
+                "$ref": "#/$defs/InTimeWindow"
+              }
+            ]
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Any",
+          "type": "array"
+        }
+      },
+      "required": [
+        "any"
+      ],
+      "title": "AnyOf",
+      "type": "object"
+    },
+    "Compare": {
+      "additionalProperties": false,
+      "description": "``attr op value`` or ``attr op attr_ref`` for equality and order.",
+      "properties": {
+        "attr": {
+          "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+          "title": "Attr",
+          "type": "string"
+        },
+        "attr_ref": {
+          "anyOf": [
+            {
+              "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attr Ref"
+        },
+        "op": {
+          "enum": [
+            "eq",
+            "neq",
+            "gt",
+            "gte",
+            "lt",
+            "lte"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "attr",
+        "op"
+      ],
+      "title": "Compare",
+      "type": "object"
+    },
+    "Contains": {
+      "additionalProperties": false,
+      "description": "A set attribute contains one element (a literal or another attribute).",
+      "properties": {
+        "attr": {
+          "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+          "title": "Attr",
+          "type": "string"
+        },
+        "attr_ref": {
+          "anyOf": [
+            {
+              "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attr Ref"
+        },
+        "op": {
+          "const": "contains",
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "attr",
+        "op"
+      ],
+      "title": "Contains",
+      "type": "object"
+    },
+    "ContainsSet": {
+      "additionalProperties": false,
+      "description": "A set attribute contains any or all of a literal list.",
+      "properties": {
+        "attr": {
+          "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+          "title": "Attr",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "contains_any",
+            "contains_all"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "items": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "title": "Value",
+          "type": "array"
+        }
+      },
+      "required": [
+        "attr",
+        "value",
+        "op"
+      ],
+      "title": "ContainsSet",
+      "type": "object"
+    },
+    "Exists": {
+      "additionalProperties": false,
+      "description": "The attribute is present in the bag. Never UNKNOWN.",
+      "properties": {
+        "attr": {
+          "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+          "title": "Attr",
+          "type": "string"
+        },
+        "op": {
+          "const": "exists",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attr",
+        "op"
+      ],
+      "title": "Exists",
+      "type": "object"
+    },
+    "InCidr": {
+      "additionalProperties": false,
+      "description": "An IP attribute is inside one of the networks.",
+      "properties": {
+        "attr": {
+          "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+          "title": "Attr",
+          "type": "string"
+        },
+        "op": {
+          "const": "in_cidr",
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "items": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "title": "Value",
+          "type": "array"
+        }
+      },
+      "required": [
+        "attr",
+        "op",
+        "value"
+      ],
+      "title": "InCidr",
+      "type": "object"
+    },
+    "InList": {
+      "additionalProperties": false,
+      "description": "Membership of a scalar in a literal list.",
+      "properties": {
+        "attr": {
+          "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+          "title": "Attr",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "in",
+            "not_in"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "items": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "title": "Value",
+          "type": "array"
+        }
+      },
+      "required": [
+        "attr",
+        "value",
+        "op"
+      ],
+      "title": "InList",
+      "type": "object"
+    },
+    "InTimeWindow": {
+      "additionalProperties": false,
+      "description": "A datetime attribute falls inside a local time window.",
+      "properties": {
+        "attr": {
+          "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+          "title": "Attr",
+          "type": "string"
+        },
+        "op": {
+          "const": "in_time_window",
+          "title": "Op",
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/TimeWindow"
+        }
+      },
+      "required": [
+        "attr",
+        "op",
+        "window"
+      ],
+      "title": "InTimeWindow",
+      "type": "object"
+    },
+    "Matches": {
+      "additionalProperties": false,
+      "description": "A string attribute fully matches a regular expression.",
+      "properties": {
+        "attr": {
+          "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+          "title": "Attr",
+          "type": "string"
+        },
+        "op": {
+          "const": "matches",
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attr",
+        "op",
+        "value"
+      ],
+      "title": "Matches",
+      "type": "object"
+    },
+    "NamedCondition": {
+      "additionalProperties": false,
+      "description": "A reusable condition referenced from policies with ``{\"ref\": \"<id>\"}``.",
+      "properties": {
+        "condition": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/All"
+            },
+            {
+              "$ref": "#/$defs/AnyOf"
+            },
+            {
+              "$ref": "#/$defs/Not"
+            },
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "$ref": "#/$defs/Compare"
+            },
+            {
+              "$ref": "#/$defs/InList"
+            },
+            {
+              "$ref": "#/$defs/Contains"
+            },
+            {
+              "$ref": "#/$defs/ContainsSet"
+            },
+            {
+              "$ref": "#/$defs/Matches"
+            },
+            {
+              "$ref": "#/$defs/InCidr"
+            },
+            {
+              "$ref": "#/$defs/Exists"
+            },
+            {
+              "$ref": "#/$defs/InTimeWindow"
+            }
+          ],
+          "title": "Condition"
+        },
+        "description": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "condition"
+      ],
+      "title": "NamedCondition",
+      "type": "object"
+    },
+    "Not": {
+      "additionalProperties": false,
+      "description": "Kleene NOT: TRUE and FALSE swap, UNKNOWN stays UNKNOWN.",
+      "properties": {
+        "not": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/All"
+            },
+            {
+              "$ref": "#/$defs/AnyOf"
+            },
+            {
+              "$ref": "#/$defs/Not"
+            },
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "$ref": "#/$defs/Compare"
+            },
+            {
+              "$ref": "#/$defs/InList"
+            },
+            {
+              "$ref": "#/$defs/Contains"
+            },
+            {
+              "$ref": "#/$defs/ContainsSet"
+            },
+            {
+              "$ref": "#/$defs/Matches"
+            },
+            {
+              "$ref": "#/$defs/InCidr"
+            },
+            {
+              "$ref": "#/$defs/Exists"
+            },
+            {
+              "$ref": "#/$defs/InTimeWindow"
+            }
+          ],
+          "title": "Not"
+        }
+      },
+      "required": [
+        "not"
+      ],
+      "title": "Not",
+      "type": "object"
+    },
+    "Policy": {
+      "additionalProperties": false,
+      "description": "An authored policy. ``version`` is assigned by the store and is not part of the body.",
+      "properties": {
+        "advice": {
+          "items": {
+            "const": "AUDIT_ALERT",
+            "type": "string"
+          },
+          "maxItems": 1,
+          "title": "Advice",
+          "type": "array"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/All"
+                },
+                {
+                  "$ref": "#/$defs/AnyOf"
+                },
+                {
+                  "$ref": "#/$defs/Not"
+                },
+                {
+                  "$ref": "#/$defs/Ref"
+                },
+                {
+                  "$ref": "#/$defs/Compare"
+                },
+                {
+                  "$ref": "#/$defs/InList"
+                },
+                {
+                  "$ref": "#/$defs/Contains"
+                },
+                {
+                  "$ref": "#/$defs/ContainsSet"
+                },
+                {
+                  "$ref": "#/$defs/Matches"
+                },
+                {
+                  "$ref": "#/$defs/InCidr"
+                },
+                {
+                  "$ref": "#/$defs/Exists"
+                },
+                {
+                  "$ref": "#/$defs/InTimeWindow"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition"
+        },
+        "description": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "effect": {
+          "$ref": "#/$defs/PolicyEffect"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "priority": {
+          "default": 100,
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "step_up_max_age": {
+          "anyOf": [
+            {
+              "maximum": 86400,
+              "minimum": 60,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Up Max Age"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "tier": {
+          "$ref": "#/$defs/Tier"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "tier",
+        "target",
+        "effect"
+      ],
+      "title": "Policy",
+      "type": "object"
+    },
+    "PolicyEffect": {
+      "description": "What a policy declares when its condition holds. ``step_up`` is permit plus a STEP_UP obligation.",
+      "enum": [
+        "permit",
+        "deny",
+        "step_up"
+      ],
+      "title": "PolicyEffect",
+      "type": "string"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "description": "Reference to a named condition of the release, inlined by the compiler.",
+      "properties": {
+        "ref": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "title": "Ref",
+      "type": "object"
+    },
+    "ResourceType": {
+      "description": "Kinds of protected objects in the demo domain.",
+      "enum": [
+        "document",
+        "expense",
+        "payroll_export",
+        "ops_console"
+      ],
+      "title": "ResourceType",
+      "type": "string"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "description": "Cheap pre-filter: the resource types and actions a policy applies to. ``[\"*\"]`` means all.",
+      "properties": {
+        "actions": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Action"
+              },
+              {
+                "const": "*",
+                "type": "string"
+              }
+            ]
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Actions",
+          "type": "array"
+        },
+        "resource_types": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ResourceType"
+              },
+              {
+                "const": "*",
+                "type": "string"
+              }
+            ]
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Resource Types",
+          "type": "array"
+        }
+      },
+      "required": [
+        "resource_types",
+        "actions"
+      ],
+      "title": "Target",
+      "type": "object"
+    },
+    "Tier": {
+      "description": "Policy tier; each tier has its own combining algorithm (ADR-011).",
+      "enum": [
+        "GUARDRAIL",
+        "STANDARD",
+        "BREAK_GLASS"
+      ],
+      "title": "Tier",
+      "type": "string"
+    },
+    "TimeWindow": {
+      "additionalProperties": false,
+      "description": "Local days and a ``[start, end)`` interval; ``start > end`` wraps past midnight.",
+      "properties": {
+        "days": {
+          "items": {
+            "$ref": "#/$defs/Weekday"
+          },
+          "maxItems": 7,
+          "minItems": 1,
+          "title": "Days",
+          "type": "array"
+        },
+        "end": {
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "title": "End",
+          "type": "string"
+        },
+        "start": {
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "title": "Start",
+          "type": "string"
+        },
+        "tz": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tz"
+        },
+        "tz_attr": {
+          "anyOf": [
+            {
+              "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tz Attr"
+        }
+      },
+      "required": [
+        "days",
+        "start",
+        "end"
+      ],
+      "title": "TimeWindow",
+      "type": "object"
+    },
+    "Weekday": {
+      "description": "Local day of the week in a time window.",
+      "enum": [
+        "MON",
+        "TUE",
+        "WED",
+        "THU",
+        "FRI",
+        "SAT",
+        "SUN"
+      ],
+      "title": "Weekday",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Policy"
+    },
+    {
+      "$ref": "#/$defs/NamedCondition"
+    }
+  ],
+  "title": "Adaptive authorization policy language"
+}

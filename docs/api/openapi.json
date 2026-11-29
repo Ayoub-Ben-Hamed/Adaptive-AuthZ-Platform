@@ -1,0 +1,4108 @@
+{
+  "components": {
+    "schemas": {
+      "Acr": {
+        "description": "Authentication strength reported by the PEP.",
+        "enum": [
+          "pwd",
+          "mfa"
+        ],
+        "title": "Acr",
+        "type": "string"
+      },
+      "Action": {
+        "description": "Operation requested on a resource.",
+        "enum": [
+          "read",
+          "create",
+          "update",
+          "delete",
+          "approve",
+          "export",
+          "admin"
+        ],
+        "title": "Action",
+        "type": "string"
+      },
+      "All": {
+        "additionalProperties": false,
+        "description": "Kleene AND of its children.",
+        "properties": {
+          "all": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/All"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf"
+                },
+                {
+                  "$ref": "#/components/schemas/Not"
+                },
+                {
+                  "$ref": "#/components/schemas/Ref"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/InList"
+                },
+                {
+                  "$ref": "#/components/schemas/Contains"
+                },
+                {
+                  "$ref": "#/components/schemas/ContainsSet"
+                },
+                {
+                  "$ref": "#/components/schemas/Matches"
+                },
+                {
+                  "$ref": "#/components/schemas/InCidr"
+                },
+                {
+                  "$ref": "#/components/schemas/Exists"
+                },
+                {
+                  "$ref": "#/components/schemas/InTimeWindow"
+                }
+              ]
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "All",
+            "type": "array"
+          }
+        },
+        "required": [
+          "all"
+        ],
+        "title": "All",
+        "type": "object"
+      },
+      "AnyOf": {
+        "additionalProperties": false,
+        "description": "Kleene OR of its children.",
+        "properties": {
+          "any": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/All"
+                },
+                {
+                  "$ref": "#/components/schemas/AnyOf"
+                },
+                {
+                  "$ref": "#/components/schemas/Not"
+                },
+                {
+                  "$ref": "#/components/schemas/Ref"
+                },
+                {
+                  "$ref": "#/components/schemas/Compare"
+                },
+                {
+                  "$ref": "#/components/schemas/InList"
+                },
+                {
+                  "$ref": "#/components/schemas/Contains"
+                },
+                {
+                  "$ref": "#/components/schemas/ContainsSet"
+                },
+                {
+                  "$ref": "#/components/schemas/Matches"
+                },
+                {
+                  "$ref": "#/components/schemas/InCidr"
+                },
+                {
+                  "$ref": "#/components/schemas/Exists"
+                },
+                {
+                  "$ref": "#/components/schemas/InTimeWindow"
+                }
+              ]
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Any",
+            "type": "array"
+          }
+        },
+        "required": [
+          "any"
+        ],
+        "title": "AnyOf",
+        "type": "object"
+      },
+      "AuthorizationRequest": {
+        "additionalProperties": false,
+        "description": "``POST /api/v1/authorize`` body. Unknown properties anywhere are rejected (forged attributes).",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "context": {
+            "$ref": "#/components/schemas/RequestContext"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/ResourceRef"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectRef"
+          }
+        },
+        "required": [
+          "subject",
+          "resource",
+          "action",
+          "context"
+        ],
+        "title": "AuthorizationRequest",
+        "type": "object"
+      },
+      "Channel": {
+        "description": "How the request arrives: an interactive browser (step-up possible) or a script.",
+        "enum": [
+          "web",
+          "api"
+        ],
+        "title": "Channel",
+        "type": "string"
+      },
+      "Compare": {
+        "additionalProperties": false,
+        "description": "``attr op value`` or ``attr op attr_ref`` for equality and order.",
+        "properties": {
+          "attr": {
+            "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+            "title": "Attr",
+            "type": "string"
+          },
+          "attr_ref": {
+            "anyOf": [
+              {
+                "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Attr Ref"
+          },
+          "op": {
+            "enum": [
+              "eq",
+              "neq",
+              "gt",
+              "gte",
+              "lt",
+              "lte"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          }
+        },
+        "required": [
+          "attr",
+          "op"
+        ],
+        "title": "Compare",
+        "type": "object"
+      },
+      "Contains": {
+        "additionalProperties": false,
+        "description": "A set attribute contains one element (a literal or another attribute).",
+        "properties": {
+          "attr": {
+            "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+            "title": "Attr",
+            "type": "string"
+          },
+          "attr_ref": {
+            "anyOf": [
+              {
+                "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Attr Ref"
+          },
+          "op": {
+            "const": "contains",
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          }
+        },
+        "required": [
+          "attr",
+          "op"
+        ],
+        "title": "Contains",
+        "type": "object"
+      },
+      "ContainsSet": {
+        "additionalProperties": false,
+        "description": "A set attribute contains any or all of a literal list.",
+        "properties": {
+          "attr": {
+            "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+            "title": "Attr",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "contains_any",
+              "contains_all"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 256,
+            "minItems": 1,
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attr",
+          "value",
+          "op"
+        ],
+        "title": "ContainsSet",
+        "type": "object"
+      },
+      "Decision": {
+        "description": "``POST /api/v1/authorize`` response body.",
+        "properties": {
+          "advice": {
+            "default": [],
+            "items": {
+              "const": "AUDIT_ALERT",
+              "type": "string"
+            },
+            "title": "Advice",
+            "type": "array"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "decision_id": {
+            "format": "uuid",
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "obligations": {
+            "default": [],
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "STEP_UP": "#/components/schemas/StepUpObligation",
+                  "TERMINATE_SESSION": "#/components/schemas/TerminateSessionObligation"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/StepUpObligation"
+                },
+                {
+                  "$ref": "#/components/schemas/TerminateSessionObligation"
+                }
+              ]
+            },
+            "title": "Obligations",
+            "type": "array"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PolicySummary"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonCode"
+            },
+            "minItems": 1,
+            "title": "Reasons",
+            "type": "array"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ttl_seconds": {
+            "maximum": 300.0,
+            "minimum": 0.0,
+            "title": "Ttl Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision_id",
+          "decision",
+          "reasons",
+          "policy",
+          "ttl_seconds"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
+      "Effect": {
+        "description": "Final decision returned to the PEP.",
+        "enum": [
+          "ALLOW",
+          "STEP_UP",
+          "DENY"
+        ],
+        "title": "Effect",
+        "type": "string"
+      },
+      "ErrorCode": {
+        "description": "Stable machine-readable error codes (``code`` member of a problem).",
+        "enum": [
+          "INVALID_REQUEST",
+          "UNKNOWN_ATTRIBUTE",
+          "MALFORMED_JSON",
+          "UNSUPPORTED_MEDIA_TYPE",
+          "PAYLOAD_TOO_LARGE",
+          "NOT_FOUND",
+          "METHOD_NOT_ALLOWED",
+          "ENGINE_FAILURE",
+          "UNAUTHENTICATED",
+          "INVALID_POLICY",
+          "ALREADY_EXISTS",
+          "STILL_REFERENCED",
+          "VERSION_CONFLICT",
+          "PRECONDITION_REQUIRED",
+          "NO_ACTIVE_RELEASE"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "EvaluateIn": {
+        "additionalProperties": false,
+        "description": "``POST /api/v1/admin/evaluate`` body: an authorization request, optionally against an older release.",
+        "properties": {
+          "release": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Release"
+          },
+          "request": {
+            "$ref": "#/components/schemas/AuthorizationRequest"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "title": "EvaluateIn",
+        "type": "object"
+      },
+      "EvaluationOut": {
+        "description": "Policy result (not the final decision: risk is combined in Module 4), the bag and the trace.",
+        "properties": {
+          "advice": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Advice",
+            "type": "array"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "matched": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched",
+            "type": "array"
+          },
+          "obligations": {
+            "items": {
+              "$ref": "#/components/schemas/StepUpObligation"
+            },
+            "title": "Obligations",
+            "type": "array"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyTraceOut"
+            },
+            "title": "Trace",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result",
+          "tier",
+          "matched",
+          "obligations",
+          "advice",
+          "release",
+          "attributes",
+          "trace"
+        ],
+        "title": "EvaluationOut",
+        "type": "object"
+      },
+      "Exists": {
+        "additionalProperties": false,
+        "description": "The attribute is present in the bag. Never UNKNOWN.",
+        "properties": {
+          "attr": {
+            "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+            "title": "Attr",
+            "type": "string"
+          },
+          "op": {
+            "const": "exists",
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attr",
+          "op"
+        ],
+        "title": "Exists",
+        "type": "object"
+      },
+      "FieldError": {
+        "description": "One invalid field: dotted path and message.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "message"
+        ],
+        "title": "FieldError",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "InCidr": {
+        "additionalProperties": false,
+        "description": "An IP attribute is inside one of the networks.",
+        "properties": {
+          "attr": {
+            "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+            "title": "Attr",
+            "type": "string"
+          },
+          "op": {
+            "const": "in_cidr",
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 256,
+            "minItems": 1,
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attr",
+          "op",
+          "value"
+        ],
+        "title": "InCidr",
+        "type": "object"
+      },
+      "InList": {
+        "additionalProperties": false,
+        "description": "Membership of a scalar in a literal list.",
+        "properties": {
+          "attr": {
+            "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+            "title": "Attr",
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "in",
+              "not_in"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 256,
+            "minItems": 1,
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attr",
+          "value",
+          "op"
+        ],
+        "title": "InList",
+        "type": "object"
+      },
+      "InTimeWindow": {
+        "additionalProperties": false,
+        "description": "A datetime attribute falls inside a local time window.",
+        "properties": {
+          "attr": {
+            "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+            "title": "Attr",
+            "type": "string"
+          },
+          "op": {
+            "const": "in_time_window",
+            "title": "Op",
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/TimeWindow"
+          }
+        },
+        "required": [
+          "attr",
+          "op",
+          "window"
+        ],
+        "title": "InTimeWindow",
+        "type": "object"
+      },
+      "LeafOut": {
+        "description": "A leaf of the trace.",
+        "properties": {
+          "expr": {
+            "title": "Expr",
+            "type": "string"
+          },
+          "truth": {
+            "title": "Truth",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "expr",
+          "values",
+          "truth"
+        ],
+        "title": "LeafOut",
+        "type": "object"
+      },
+      "Matches": {
+        "additionalProperties": false,
+        "description": "A string attribute fully matches a regular expression.",
+        "properties": {
+          "attr": {
+            "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+            "title": "Attr",
+            "type": "string"
+          },
+          "op": {
+            "const": "matches",
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attr",
+          "op",
+          "value"
+        ],
+        "title": "Matches",
+        "type": "object"
+      },
+      "NamedCondition": {
+        "additionalProperties": false,
+        "description": "A reusable condition referenced from policies with ``{\"ref\": \"<id>\"}``.",
+        "properties": {
+          "condition": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/All"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf"
+              },
+              {
+                "$ref": "#/components/schemas/Not"
+              },
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/InList"
+              },
+              {
+                "$ref": "#/components/schemas/Contains"
+              },
+              {
+                "$ref": "#/components/schemas/ContainsSet"
+              },
+              {
+                "$ref": "#/components/schemas/Matches"
+              },
+              {
+                "$ref": "#/components/schemas/InCidr"
+              },
+              {
+                "$ref": "#/components/schemas/Exists"
+              },
+              {
+                "$ref": "#/components/schemas/InTimeWindow"
+              }
+            ],
+            "title": "Condition"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "condition"
+        ],
+        "title": "NamedCondition",
+        "type": "object"
+      },
+      "Not": {
+        "additionalProperties": false,
+        "description": "Kleene NOT: TRUE and FALSE swap, UNKNOWN stays UNKNOWN.",
+        "properties": {
+          "not": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/All"
+              },
+              {
+                "$ref": "#/components/schemas/AnyOf"
+              },
+              {
+                "$ref": "#/components/schemas/Not"
+              },
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "$ref": "#/components/schemas/Compare"
+              },
+              {
+                "$ref": "#/components/schemas/InList"
+              },
+              {
+                "$ref": "#/components/schemas/Contains"
+              },
+              {
+                "$ref": "#/components/schemas/ContainsSet"
+              },
+              {
+                "$ref": "#/components/schemas/Matches"
+              },
+              {
+                "$ref": "#/components/schemas/InCidr"
+              },
+              {
+                "$ref": "#/components/schemas/Exists"
+              },
+              {
+                "$ref": "#/components/schemas/InTimeWindow"
+              }
+            ],
+            "title": "Not"
+          }
+        },
+        "required": [
+          "not"
+        ],
+        "title": "Not",
+        "type": "object"
+      },
+      "Policy": {
+        "additionalProperties": false,
+        "description": "An authored policy. ``version`` is assigned by the store and is not part of the body.",
+        "properties": {
+          "advice": {
+            "items": {
+              "const": "AUDIT_ALERT",
+              "type": "string"
+            },
+            "maxItems": 1,
+            "title": "Advice",
+            "type": "array"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/All"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AnyOf"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Not"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Ref"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Compare"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InList"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Contains"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ContainsSet"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Matches"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InCidr"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Exists"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InTimeWindow"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Condition"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/PolicyEffect"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "priority": {
+            "default": 100,
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "step_up_max_age": {
+            "anyOf": [
+              {
+                "maximum": 86400,
+                "minimum": 60,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Step Up Max Age"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/Tier"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "tier",
+          "target",
+          "effect"
+        ],
+        "title": "Policy",
+        "type": "object"
+      },
+      "PolicyEffect": {
+        "description": "What a policy declares when its condition holds. ``step_up`` is permit plus a STEP_UP obligation.",
+        "enum": [
+          "permit",
+          "deny",
+          "step_up"
+        ],
+        "title": "PolicyEffect",
+        "type": "string"
+      },
+      "PolicyResult": {
+        "description": "Result of policy evaluation; NOT_EVALUATED only from the Module 1 placeholder.",
+        "enum": [
+          "PERMIT",
+          "DENY",
+          "NOT_APPLICABLE",
+          "INDETERMINATE",
+          "NOT_EVALUATED"
+        ],
+        "title": "PolicyResult",
+        "type": "string"
+      },
+      "PolicySummary": {
+        "description": "Which policies decided and from which release.",
+        "properties": {
+          "matched": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched",
+            "type": "array"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "result": {
+            "$ref": "#/components/schemas/PolicyResult"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "PolicySummary",
+        "type": "object"
+      },
+      "PolicyTraceOut": {
+        "description": "One candidate policy of the trace.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "leaves": {
+            "items": {
+              "$ref": "#/components/schemas/LeafOut"
+            },
+            "title": "Leaves",
+            "type": "array"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "policy": {
+            "title": "Policy",
+            "type": "string"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/Tier"
+          },
+          "truth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truth"
+          }
+        },
+        "required": [
+          "policy",
+          "tier",
+          "outcome",
+          "truth",
+          "leaves",
+          "error"
+        ],
+        "title": "PolicyTraceOut",
+        "type": "object"
+      },
+      "Problem": {
+        "description": "Problem Details body. ``decision`` is present only on the decision API.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "error_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Id"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "Readiness": {
+        "description": "Readiness report with one entry per component.",
+        "properties": {
+          "components": {
+            "additionalProperties": {
+              "enum": [
+                "UP",
+                "DOWN"
+              ],
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "UP",
+              "DOWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "components"
+        ],
+        "title": "Readiness",
+        "type": "object"
+      },
+      "ReasonCode": {
+        "description": "Machine-readable reasons in a decision (decision-model.md section 6).",
+        "enum": [
+          "POLICY_PERMIT",
+          "BREAK_GLASS_USED",
+          "GUARDRAIL_DENY",
+          "POLICY_DENY",
+          "NO_APPLICABLE_POLICY",
+          "POLICY_ERROR",
+          "RISK_CRITICAL",
+          "RISK_TOO_HIGH_FOR_SENSITIVITY",
+          "RISK_REQUIRES_STEP_UP",
+          "STEP_UP_REDUCES_RISK",
+          "POLICY_REQUIRES_STEP_UP",
+          "STEP_UP_SATISFIED",
+          "STEP_UP_UNAVAILABLE",
+          "RISK_UNAVAILABLE",
+          "AUDIT_UNAVAILABLE",
+          "NOT_EVALUATED"
+        ],
+        "title": "ReasonCode",
+        "type": "string"
+      },
+      "Ref": {
+        "additionalProperties": false,
+        "description": "Reference to a named condition of the release, inlined by the compiler.",
+        "properties": {
+          "ref": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "title": "Ref",
+        "type": "object"
+      },
+      "ReleaseList": {
+        "description": "Recent releases and the active pointer.",
+        "properties": {
+          "active_release": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Release"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "active_release",
+          "generation"
+        ],
+        "title": "ReleaseList",
+        "type": "object"
+      },
+      "ReleaseOut": {
+        "description": "One immutable release.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "condition_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Condition Refs",
+            "type": "array"
+          },
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "policy_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Policy Refs",
+            "type": "array"
+          },
+          "release_no": {
+            "title": "Release No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "release_no",
+          "policy_refs",
+          "condition_refs",
+          "content_hash",
+          "created_at",
+          "created_by",
+          "notes",
+          "active"
+        ],
+        "title": "ReleaseOut",
+        "type": "object"
+      },
+      "RequestContext": {
+        "additionalProperties": false,
+        "description": "Facts the PEP observed itself: socket IP, session, device cookie, authentication strength.",
+        "properties": {
+          "acr": {
+            "$ref": "#/components/schemas/Acr"
+          },
+          "auth_time": {
+            "format": "date-time",
+            "title": "Auth Time",
+            "type": "string"
+          },
+          "break_glass": {
+            "default": false,
+            "title": "Break Glass",
+            "type": "boolean"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Id"
+          },
+          "ip": {
+            "examples": [
+              "198.51.100.10"
+            ],
+            "format": "ip",
+            "title": "Ip",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "ticket_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9 _.-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ticket Id"
+          }
+        },
+        "required": [
+          "ip",
+          "session_id",
+          "acr",
+          "auth_time",
+          "channel"
+        ],
+        "title": "RequestContext",
+        "type": "object"
+      },
+      "ResourceRef": {
+        "additionalProperties": false,
+        "description": "What is accessed. Type and id only: owner, department and sensitivity come from the PIP.",
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ResourceType"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "ResourceRef",
+        "type": "object"
+      },
+      "ResourceType": {
+        "description": "Kinds of protected objects in the demo domain.",
+        "enum": [
+          "document",
+          "expense",
+          "payroll_export",
+          "ops_console"
+        ],
+        "title": "ResourceType",
+        "type": "string"
+      },
+      "RiskLevel": {
+        "description": "Session risk level derived from the score (risk-engine-design.md section 3).",
+        "enum": [
+          "LOW",
+          "MEDIUM",
+          "HIGH",
+          "CRITICAL"
+        ],
+        "title": "RiskLevel",
+        "type": "string"
+      },
+      "RiskSummary": {
+        "description": "Session risk at decision time.",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "level"
+        ],
+        "title": "RiskSummary",
+        "type": "object"
+      },
+      "StepUpObligation": {
+        "description": "The PEP must obtain an authentication of strength ``acr`` not older than ``max_age`` seconds.",
+        "properties": {
+          "acr": {
+            "$ref": "#/components/schemas/Acr",
+            "default": "mfa"
+          },
+          "max_age": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 86400.0,
+            "title": "Max Age",
+            "type": "integer"
+          },
+          "type": {
+            "const": "STEP_UP",
+            "default": "STEP_UP",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "max_age"
+        ],
+        "title": "StepUpObligation",
+        "type": "object"
+      },
+      "SubjectRef": {
+        "additionalProperties": false,
+        "description": "Who is asking. Only the id: every other subject attribute comes from the PIP.",
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SubjectRef",
+        "type": "object"
+      },
+      "Target": {
+        "additionalProperties": false,
+        "description": "Cheap pre-filter: the resource types and actions a policy applies to. ``[\"*\"]`` means all.",
+        "properties": {
+          "actions": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Action"
+                },
+                {
+                  "const": "*",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Actions",
+            "type": "array"
+          },
+          "resource_types": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ResourceType"
+                },
+                {
+                  "const": "*",
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Resource Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "resource_types",
+          "actions"
+        ],
+        "title": "Target",
+        "type": "object"
+      },
+      "TerminateSessionObligation": {
+        "description": "The PEP must end the user's session (CRITICAL risk).",
+        "properties": {
+          "type": {
+            "const": "TERMINATE_SESSION",
+            "default": "TERMINATE_SESSION",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "TerminateSessionObligation",
+        "type": "object"
+      },
+      "Tier": {
+        "description": "Policy tier; each tier has its own combining algorithm (ADR-011).",
+        "enum": [
+          "GUARDRAIL",
+          "STANDARD",
+          "BREAK_GLASS"
+        ],
+        "title": "Tier",
+        "type": "string"
+      },
+      "TimeWindow": {
+        "additionalProperties": false,
+        "description": "Local days and a ``[start, end)`` interval; ``start > end`` wraps past midnight.",
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "end": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Start",
+            "type": "string"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tz"
+          },
+          "tz_attr": {
+            "anyOf": [
+              {
+                "pattern": "^(action|(subject|resource|env)\\.[a-z][a-z_]{0,63})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Tz Attr"
+          }
+        },
+        "required": [
+          "days",
+          "start",
+          "end"
+        ],
+        "title": "TimeWindow",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionList": {
+        "description": "A list of versions.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VersionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "VersionList",
+        "type": "object"
+      },
+      "VersionOut": {
+        "description": "One stored version of a policy or named condition.",
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "definition": {
+            "additionalProperties": true,
+            "title": "Definition",
+            "type": "object"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "deleted",
+          "created_at",
+          "created_by",
+          "content_hash",
+          "definition"
+        ],
+        "title": "VersionOut",
+        "type": "object"
+      },
+      "Weekday": {
+        "description": "Local day of the week in a time window.",
+        "enum": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ],
+        "title": "Weekday",
+        "type": "string"
+      },
+      "WriteOut": {
+        "description": "A write result: the version now current and the release it activated (None if nothing changed).",
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "definition": {
+            "additionalProperties": true,
+            "title": "Definition",
+            "type": "object"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "deleted",
+          "created_at",
+          "created_by",
+          "content_hash",
+          "definition",
+          "release",
+          "generation"
+        ],
+        "title": "WriteOut",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "adminBasic": {
+        "scheme": "basic",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Adaptive Authorization Platform PDP",
+    "version": "0.2.0-module2"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/admin/conditions": {
+      "get": {
+        "operationId": "list_conditions_api_v1_admin_conditions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_deleted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Deleted",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "List Conditions",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_condition_api_v1_admin_conditions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamedCondition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Create Condition",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/conditions/{item_id}": {
+      "delete": {
+        "operationId": "delete_condition_api_v1_admin_conditions__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Delete Condition",
+        "tags": [
+          "admin"
+        ]
+      },
+      "get": {
+        "operationId": "get_condition_api_v1_admin_conditions__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Get Condition",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "update_condition_api_v1_admin_conditions__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamedCondition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Update Condition",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/conditions/{item_id}/versions": {
+      "get": {
+        "operationId": "list_condition_versions_api_v1_admin_conditions__item_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "List Condition Versions",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/conditions/{item_id}/versions/{version}": {
+      "get": {
+        "operationId": "get_condition_version_api_v1_admin_conditions__item_id__versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Get Condition Version",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/evaluate": {
+      "post": {
+        "description": "Evaluate one request against the active (or a given) release with a full trace. No side effects.",
+        "operationId": "evaluate_request_api_v1_admin_evaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "alice_reads_fin_042": {
+                  "value": {
+                    "request": {
+                      "action": "read",
+                      "context": {
+                        "acr": "pwd",
+                        "auth_time": "2026-11-23T08:55:00Z",
+                        "break_glass": false,
+                        "channel": "web",
+                        "device_id": "dev-alice-laptop",
+                        "ip": "198.51.100.10",
+                        "session_id": "s-7f3a"
+                      },
+                      "resource": {
+                        "id": "fin-042",
+                        "type": "document"
+                      },
+                      "subject": {
+                        "id": "alice"
+                      }
+                    }
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Evaluate Request",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies": {
+      "get": {
+        "operationId": "list_policys_api_v1_admin_policies_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_deleted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Deleted",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "List Policys",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_policy_api_v1_admin_policies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Policy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Create Policy",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies/{item_id}": {
+      "delete": {
+        "operationId": "delete_policy_api_v1_admin_policies__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Delete Policy",
+        "tags": [
+          "admin"
+        ]
+      },
+      "get": {
+        "operationId": "get_policy_api_v1_admin_policies__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Get Policy",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "update_policy_api_v1_admin_policies__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Policy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Update Policy",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies/{item_id}/disable": {
+      "post": {
+        "description": "New version with ``enabled: false``: compiled, but out of the index.",
+        "operationId": "disable_policy_api_v1_admin_policies__item_id__disable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Disable Policy",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies/{item_id}/enable": {
+      "post": {
+        "description": "New version with ``enabled: true`` (same version if already enabled).",
+        "operationId": "enable_policy_api_v1_admin_policies__item_id__enable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Enable Policy",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies/{item_id}/versions": {
+      "get": {
+        "operationId": "list_policy_versions_api_v1_admin_policies__item_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "List Policy Versions",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies/{item_id}/versions/{version}": {
+      "get": {
+        "operationId": "get_policy_version_api_v1_admin_policies__item_id__versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Get Policy Version",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/releases": {
+      "get": {
+        "description": "Newest releases first, with the active pointer.",
+        "operationId": "list_releases_api_v1_admin_releases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "List Releases",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/releases/{release_no}/activate": {
+      "post": {
+        "description": "Rollback (or roll forward) by moving the pointer; the release is recompiled first.",
+        "operationId": "activate_release_api_v1_admin_releases__release_no__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_no",
+            "required": true,
+            "schema": {
+              "title": "Release No",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Activate Release",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/authorize": {
+      "post": {
+        "description": "Validate, check the context against the PDP clock, then decide.",
+        "operationId": "authorize_api_v1_authorize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "alice_reads_fin_042": {
+                  "summary": "Valid request",
+                  "value": {
+                    "action": "read",
+                    "context": {
+                      "acr": "pwd",
+                      "auth_time": "2026-11-23T08:55:00Z",
+                      "break_glass": false,
+                      "channel": "web",
+                      "device_id": "dev-alice-laptop",
+                      "ip": "198.51.100.10",
+                      "session_id": "s-7f3a"
+                    },
+                    "resource": {
+                      "id": "fin-042",
+                      "type": "document"
+                    },
+                    "subject": {
+                      "id": "alice"
+                    }
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            },
+            "description": "A decision. Module 1 placeholder: always DENY NOT_EVALUATED."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "examples": {
+                  "invalid_request": {
+                    "summary": "Wrong type, no coercion",
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "decision": "DENY",
+                      "detail": "the request does not match the schema",
+                      "errors": [
+                        {
+                          "message": "Input should be a valid boolean",
+                          "path": "context.break_glass"
+                        }
+                      ],
+                      "instance": "/api/v1/authorize",
+                      "status": 400,
+                      "title": "Invalid request",
+                      "type": "urn:authz:problem:invalid-request"
+                    }
+                  },
+                  "malformed_json": {
+                    "summary": "Body is not JSON",
+                    "value": {
+                      "code": "MALFORMED_JSON",
+                      "decision": "DENY",
+                      "detail": "the body is not valid JSON",
+                      "instance": "/api/v1/authorize",
+                      "status": 400,
+                      "title": "Malformed JSON",
+                      "type": "urn:authz:problem:malformed-json"
+                    }
+                  },
+                  "unknown_attribute": {
+                    "summary": "Forged attribute",
+                    "value": {
+                      "code": "UNKNOWN_ATTRIBUTE",
+                      "decision": "DENY",
+                      "detail": "properties not allowed in the request (attributes come from the PIP)",
+                      "errors": [
+                        {
+                          "message": "Extra inputs are not permitted",
+                          "path": "subject.department"
+                        }
+                      ],
+                      "instance": "/api/v1/authorize",
+                      "status": 400,
+                      "title": "Unknown attribute",
+                      "type": "urn:authz:problem:unknown-attribute"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Body larger than the limit"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content type is not application/json"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "examples": {
+                  "engine_failure": {
+                    "summary": "Unexpected error",
+                    "value": {
+                      "code": "ENGINE_FAILURE",
+                      "decision": "DENY",
+                      "error_id": "5f0c2a4e-8d7b-4f7e-9a51-2c1e1d0b9a33",
+                      "instance": "/api/v1/authorize",
+                      "status": 500,
+                      "title": "Engine failure",
+                      "type": "urn:authz:problem:engine-failure"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Decide ALLOW, STEP_UP or DENY for one request",
+        "tags": [
+          "decision"
+        ]
+      }
+    },
+    "/health/live": {
+      "get": {
+        "description": "The process is running.",
+        "operationId": "live_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Live Health Live Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Live",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "description": "UP only if every component answers within the store timeout.",
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  }
+}

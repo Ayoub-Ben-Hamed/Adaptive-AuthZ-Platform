@@ -27,4 +27,8 @@ docker/data/
 *.iml
 .DS_Store
 Thumbs.db
-docs/"claude.md" 
+
+# Local docs and assistant instructions stay untracked, except the exported API artifacts (drift tests read them)
+docs/*
+!docs/api/
+CLAUDE.md
