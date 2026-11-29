@@ -1,4 +1,4 @@
-"""Command line: ``authz-pdp serve | seed | openapi | policy-schema | fixtures``."""
+"""Command line: ``authz-pdp serve | seed | openapi | policy-schema | fixtures | simulate``."""
 
 import argparse
 import asyncio
@@ -39,6 +39,40 @@ def export_policy_schema(target: Path) -> None:
     target.write_text(document, encoding="utf-8", newline="\n")
 
 
+def simulate(ids: list[str], seed_dir: Path) -> bool:
+    """Run scenarios on the in-memory store and print each step; True if every expectation matched."""
+    from authz_pdp.adapters.ipintel import load_ip_table  # noqa: PLC0415
+    from authz_pdp.seed.loader import read_seed  # noqa: PLC0415
+    from authz_pdp.simulator.runner import run  # noqa: PLC0415
+    from authz_pdp.simulator.scenarios import load_scenarios  # noqa: PLC0415
+
+    scenarios = load_scenarios(seed_dir / "scenarios")
+    unknown = [i for i in ids if i not in scenarios]
+    if unknown:
+        print(f"unknown scenario: {', '.join(unknown)}; known: {', '.join(scenarios)}", file=sys.stderr)
+        return False
+    seed, ips = read_seed(seed_dir), load_ip_table(seed_dir / "ip-intel.json")
+    passed = True
+    for scenario_id in ids or list(scenarios):
+        trajectory = asyncio.run(run(scenarios[scenario_id], seed, ips))
+        print(f"{scenario_id}: {'PASS' if trajectory.passed else 'FAIL'}")
+        for step in trajectory.steps:
+            for r in step.results:
+                a = r.assessment
+                rules = " ".join(f"{k}={v}" for k, v in a.points().items()) or "-"
+                mark = (
+                    ""
+                    if r.ok
+                    else f"  expected {r.expected.score} {r.expected.level.value} {r.expected.rules}"
+                )
+                print(
+                    f"  {step.index:>2} {step.label:<62} {r.expected.session_id or '-':<14} "
+                    f"{a.score:>3} {a.level.value:<8} {rules}{mark}"
+                )
+        passed &= trajectory.passed
+    return passed
+
+
 def main() -> None:
     """Entry point of the ``authz-pdp`` script."""
     parser = argparse.ArgumentParser(prog="authz-pdp")
@@ -55,6 +89,9 @@ def main() -> None:
         "fixtures", help="fill the attributes of tests/fixtures/policy-scenarios.json"
     )
     fixtures.add_argument("--write", action="store_true", required=True, help="rewrite the file in place")
+    sim = commands.add_parser("simulate", help="replay scenarios on virtual time and print the trajectories")
+    sim.add_argument("scenario", nargs="*", help="scenario ids (default: all)")
+    sim.add_argument("--seed-dir", type=Path, default=Settings.model_fields["seed_dir"].default)
     args = parser.parse_args()
 
     if args.command == "openapi":
@@ -63,6 +100,8 @@ def main() -> None:
     if args.command == "policy-schema":
         export_policy_schema(args.out)
         return
+    if args.command == "simulate":
+        sys.exit(0 if simulate(args.scenario, args.seed_dir) else 1)
     if args.command == "fixtures":
         from authz_pdp.fixtures import write_fixture  # noqa: PLC0415
 

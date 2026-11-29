@@ -138,6 +138,58 @@
         "title": "AnyOf",
         "type": "object"
       },
+      "AssessmentOut": {
+        "description": "The explanation of a session's risk.",
+        "properties": {
+          "contributions": {
+            "items": {
+              "$ref": "#/components/schemas/ContributionOut"
+            },
+            "title": "Contributions",
+            "type": "array"
+          },
+          "level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "projected": {
+            "$ref": "#/components/schemas/ProjectionOut"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "session_active": {
+            "title": "Session Active",
+            "type": "boolean"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "session_id",
+          "session_active",
+          "score",
+          "level",
+          "contributions",
+          "projected"
+        ],
+        "title": "AssessmentOut",
+        "type": "object"
+      },
       "AuthEvent": {
         "additionalProperties": false,
         "description": "One event. ``event_id`` makes redelivery idempotent; ``occurred_at`` is the producer's clock.",
@@ -415,6 +467,48 @@
         "title": "ContainsSet",
         "type": "object"
       },
+      "ContributionOut": {
+        "description": "One rule: points (also 0), the reason with its numbers, the numbers.",
+        "properties": {
+          "details": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Details",
+            "type": "object"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "points",
+          "reason",
+          "details"
+        ],
+        "title": "ContributionOut",
+        "type": "object"
+      },
       "Decision": {
         "description": "``POST /api/v1/authorize`` response body.",
         "properties": {
@@ -686,6 +780,81 @@
           "op"
         ],
         "title": "Exists",
+        "type": "object"
+      },
+      "Expectation": {
+        "additionalProperties": false,
+        "description": "Expected assessment of one session after a step. ``rules`` lists the non-zero rules only.",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "rules": {
+            "patternProperties": {
+              "^R[1-6]$": {
+                "type": "integer"
+              }
+            },
+            "title": "Rules",
+            "type": "object"
+          },
+          "score": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Score",
+            "type": "integer"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Session Id"
+          },
+          "user_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "score",
+          "level"
+        ],
+        "title": "Expectation",
+        "type": "object"
+      },
+      "ExpectedOut": {
+        "description": "What the scenario file expects.",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "rules": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rules",
+            "type": "object"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "level",
+          "rules"
+        ],
+        "title": "ExpectedOut",
         "type": "object"
       },
       "FieldError": {
@@ -1304,6 +1473,24 @@
         "title": "Problem",
         "type": "object"
       },
+      "ProjectionOut": {
+        "description": "Score and level if the session completed a step-up now.",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "level"
+        ],
+        "title": "ProjectionOut",
+        "type": "object"
+      },
       "Readiness": {
         "description": "Readiness report with one entry per component.",
         "properties": {
@@ -1470,6 +1657,30 @@
         "title": "ReleaseOut",
         "type": "object"
       },
+      "Repeat": {
+        "additionalProperties": false,
+        "description": "Generate ``count`` copies of the event, ``every_seconds`` apart, starting at the event's time.",
+        "properties": {
+          "count": {
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "every_seconds": {
+            "maximum": 3600,
+            "minimum": 0,
+            "title": "Every Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "every_seconds"
+        ],
+        "title": "Repeat",
+        "type": "object"
+      },
       "RequestContext": {
         "additionalProperties": false,
         "description": "Facts the PEP observed itself: socket IP, session, device cookie, authentication strength.",
@@ -1571,6 +1782,45 @@
         "title": "ResourceType",
         "type": "string"
       },
+      "ResultOut": {
+        "description": "One expectation of a step.",
+        "properties": {
+          "actual": {
+            "$ref": "#/components/schemas/AssessmentOut"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/ExpectedOut"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "session_id",
+          "ok",
+          "expected",
+          "actual"
+        ],
+        "title": "ResultOut",
+        "type": "object"
+      },
       "RiskLevel": {
         "description": "Session risk level derived from the score (risk-engine-design.md section 3).",
         "enum": [
@@ -1626,6 +1876,214 @@
           "level"
         ],
         "title": "RiskSummary",
+        "type": "object"
+      },
+      "Scenario": {
+        "additionalProperties": false,
+        "description": "One scripted scenario.",
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^sim-[0-9]+-[a-z0-9-]{1,48}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "steps"
+        ],
+        "title": "Scenario",
+        "type": "object"
+      },
+      "ScenarioEvent": {
+        "additionalProperties": false,
+        "description": "An event without the fields the runner fills in (``event_id``, ``source``, ``occurred_at``).",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "At"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Id"
+          },
+          "ip": {
+            "examples": [
+              "198.51.100.10"
+            ],
+            "format": "ip",
+            "title": "Ip",
+            "type": "string"
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Repeat"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "session_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AuthEventType"
+          },
+          "user_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "user_id",
+          "session_id",
+          "ip"
+        ],
+        "title": "ScenarioEvent",
+        "type": "object"
+      },
+      "ScenarioInfo": {
+        "description": "A shipped scenario.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "steps"
+        ],
+        "title": "ScenarioInfo",
+        "type": "object"
+      },
+      "Step": {
+        "additionalProperties": false,
+        "description": "Events at (or before) ``at``, then the expectations assessed at ``at``.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioEvent"
+            },
+            "maxItems": 50,
+            "title": "Events",
+            "type": "array"
+          },
+          "expect": {
+            "items": {
+              "$ref": "#/components/schemas/Expectation"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Expect",
+            "type": "array"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "label",
+          "expect"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "StepOut": {
+        "description": "One step of the trajectory.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "events": {
+            "title": "Events",
+            "type": "integer"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "at",
+          "label",
+          "events",
+          "results"
+        ],
+        "title": "StepOut",
         "type": "object"
       },
       "StepUpObligation": {
@@ -1794,6 +2252,33 @@
           "end"
         ],
         "title": "TimeWindow",
+        "type": "object"
+      },
+      "TrajectoryOut": {
+        "description": "A simulator run; ``passed`` is true if every expectation matched.",
+        "properties": {
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "scenario_id": {
+            "title": "Scenario Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenario_id",
+          "passed",
+          "steps"
+        ],
+        "title": "TrajectoryOut",
         "type": "object"
       },
       "ValidationError": {
@@ -1998,7 +2483,7 @@
   },
   "info": {
     "title": "Adaptive Authorization Platform PDP",
-    "version": "0.2.0-module2"
+    "version": "0.3.0-module3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4042,6 +4527,416 @@
         "summary": "Activate Release",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/risk/sessions/{session_id}": {
+      "get": {
+        "description": "Every rule with its points and reason, the score, the level and the projection, at the PDP clock.",
+        "operationId": "explain_session_api_v1_admin_risk_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Needed only for a session the store has never seen",
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Needed only for a session the store has never seen",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Explain Session",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/admin/risk/users/{user_id}/events": {
+      "get": {
+        "description": "Recent events of the user with their status (applied, late, pending) and the score after each.",
+        "operationId": "user_events_api_v1_admin_risk_users__user_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response User Events Api V1 Admin Risk Users  User Id  Events Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "User Events",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/admin/simulator/run": {
+      "post": {
+        "description": "Replay a scenario sent in the body (same format as ``seed/scenarios``).",
+        "operationId": "run_custom_api_v1_admin_simulator_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scenario"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajectoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Run Custom",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/admin/simulator/scenarios": {
+      "get": {
+        "description": "The shipped scenarios.",
+        "operationId": "list_scenarios_api_v1_admin_simulator_scenarios_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioInfo"
+                  },
+                  "title": "Response List Scenarios Api V1 Admin Simulator Scenarios Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "List Scenarios",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/admin/simulator/scenarios/{scenario_id}/run": {
+      "post": {
+        "description": "Replay a shipped scenario on virtual time and compare each step with its expectations.",
+        "operationId": "run_scenario_api_v1_admin_simulator_scenarios__scenario_id__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scenario_id",
+            "required": true,
+            "schema": {
+              "title": "Scenario Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajectoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Run Scenario",
+        "tags": [
+          "risk"
         ]
       }
     },

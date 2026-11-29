@@ -1,0 +1,87 @@
+# Event API (X-Api-Key) and the risk and simulator endpoints (admin, HTTP Basic).
+# Set @key to AUTHZ_EVENT_PRODUCER_API_KEY and @password to AUTHZ_ADMIN_PASSWORD from your .env.
+# occurred_at must be within 10 minutes before the server clock to be applied: replace the times.
+# Expected outputs: docs/modules/03-risk-engine-simulator/verification.md
+@base = http://localhost:8080/api/v1
+@key = change-me
+@user = admin
+@password = change-me
+
+### alice logs in at the office: 202 applied, score 0
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{key}}
+
+{
+  "event_id": "0b3c6a52-6c1e-4b8e-9a51-000000000001",
+  "type": "LOGIN_SUCCESS",
+  "user_id": "alice",
+  "session_id": "s-demo-alice",
+  "ip": "198.51.100.10",
+  "device_id": "dev-alice-laptop",
+  "occurred_at": "2026-11-29T09:00:00Z",
+  "source": "http-file"
+}
+
+### The same event again: 200 duplicate, nothing changes
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{key}}
+
+{
+  "event_id": "0b3c6a52-6c1e-4b8e-9a51-000000000001",
+  "type": "LOGIN_SUCCESS",
+  "user_id": "alice",
+  "session_id": "s-demo-alice",
+  "ip": "198.51.100.10",
+  "device_id": "dev-alice-laptop",
+  "occurred_at": "2026-11-29T09:00:00Z",
+  "source": "http-file"
+}
+
+### An attacker logs in from Sao Paulo 5 minutes later on a new device: R2 20 + R3 40 = 60 HIGH
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{key}}
+
+{
+  "event_id": "0b3c6a52-6c1e-4b8e-9a51-000000000002",
+  "type": "LOGIN_SUCCESS",
+  "user_id": "alice",
+  "session_id": "s-demo-evil",
+  "ip": "203.0.113.30",
+  "device_id": "dev-evil",
+  "occurred_at": "2026-11-29T09:05:00Z",
+  "source": "http-file"
+}
+
+### Admin credentials on the event API: 403 (admins cannot inject a STEP_UP_SUCCESS)
+POST {{base}}/events
+Content-Type: application/json
+Authorization: Basic {{user}} {{password}}
+
+{
+  "event_id": "0b3c6a52-6c1e-4b8e-9a51-000000000003",
+  "type": "STEP_UP_SUCCESS",
+  "user_id": "alice",
+  "session_id": "s-demo-evil",
+  "ip": "203.0.113.30",
+  "occurred_at": "2026-11-29T09:06:00Z",
+  "source": "http-file"
+}
+
+### Explanation of the attacker's session: every rule, its points and reason, the projection
+GET {{base}}/admin/risk/sessions/s-demo-evil
+Authorization: Basic {{user}} {{password}}
+
+### Event history of alice with status and score after each event
+GET {{base}}/admin/risk/users/alice/events?limit=10
+Authorization: Basic {{user}} {{password}}
+
+### The shipped scenarios
+GET {{base}}/admin/simulator/scenarios
+Authorization: Basic {{user}} {{password}}
+
+### Replay the account takeover on virtual time (in-memory sandbox, nothing written)
+POST {{base}}/admin/simulator/scenarios/sim-3-account-takeover/run
+Authorization: Basic {{user}} {{password}}

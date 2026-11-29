@@ -28,7 +28,7 @@ from authz_pdp.adapters.postgres.repositories import (
     PostgresSubjectSource,
 )
 from authz_pdp.adapters.redis.risk_store import RedisRiskStateStore
-from authz_pdp.api import admin, authorize, events, health
+from authz_pdp.api import admin, authorize, events, health, risk
 from authz_pdp.api.body_limit import BodyLimitMiddleware
 from authz_pdp.api.errors import install_error_handlers
 from authz_pdp.application.decision_service import DecisionService, PlaceholderDecisionService
@@ -37,8 +37,9 @@ from authz_pdp.application.policy_runtime import PolicyRuntime
 from authz_pdp.application.policy_service import PolicyService
 from authz_pdp.application.risk_service import RiskService
 from authz_pdp.logs import configure_logging
-from authz_pdp.seed.loader import load_seed
+from authz_pdp.seed.loader import load_seed, read_seed
 from authz_pdp.settings import Env, Settings
+from authz_pdp.simulator.scenarios import Scenario, load_scenarios
 
 log = structlog.get_logger(__name__)
 
@@ -80,7 +81,7 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
     runtime: PolicyRuntime = app.state.policy_runtime
     service = PolicyService(db, on_activate=runtime.swap)
     subjects, devices = PostgresSubjectSource(db), PostgresDeviceRegistry(db)
-    risk = RiskService(
+    risk_service = RiskService(
         RedisRiskStateStore(redis),
         subjects,
         devices,
@@ -91,9 +92,9 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
     app.state.redis = redis
     app.state.policy_service = service
     app.state.pip = (subjects, PostgresResourceSource(db), devices)
-    app.state.risk_service = risk
+    app.state.risk_service = risk_service
     app.state.event_history = PostgresEventHistory(db)
-    app.state.event_ingestion = EventIngestion(app.state.event_history, risk)
+    app.state.event_ingestion = EventIngestion(app.state.event_history, risk_service)
     app.state.probes = _probes(db, redis, runtime)
     return service
 
@@ -141,7 +142,7 @@ def create_app(
     local = settings.env is Env.LOCAL
     app = FastAPI(
         title="Adaptive Authorization Platform PDP",
-        version="0.2.0-module2",
+        version="0.3.0-module3",
         lifespan=lifespan,
         docs_url="/docs" if local else None,
         redoc_url=None,
@@ -152,11 +153,14 @@ def create_app(
     app.state.probes = {}
     app.state.policy_runtime = PolicyRuntime()
     app.state.ip_table = load_ip_table(settings.seed_dir / "ip-intel.json")
+    app.state.seed_data = read_seed(settings.seed_dir)
+    app.state.scenarios = load_scenarios(settings.seed_dir / "scenarios")
     install_error_handlers(app)
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.include_router(authorize.router)
     app.include_router(admin.router)
     app.include_router(events.router)
+    app.include_router(risk.router)
     app.include_router(health.router)
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]
     return app
@@ -169,7 +173,7 @@ def _openapi(app: FastAPI) -> dict[str, Any]:
     doc = get_openapi(title=app.title, version=app.version, routes=app.routes)
     schemas = doc.setdefault("components", {}).setdefault("schemas", {})
     # Bodies read from the raw request (ADR-030) are not known to FastAPI: add their schemas here.
-    for model in (AuthorizationRequest, Policy, NamedCondition, admin.EvaluateIn, AuthEvent):
+    for model in (AuthorizationRequest, Policy, NamedCondition, admin.EvaluateIn, AuthEvent, Scenario):
         schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
         schemas.update(schema.pop("$defs", {}))
         schemas[model.__name__] = schema
