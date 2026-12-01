@@ -1,4 +1,7 @@
-# Local stores for the PDP. Passwords come from .env (copy .env.example). Ports bind to localhost only.
+# Local stores for the PDP, plus the PDP and demo app images under the "apps" profile:
+#   docker compose up -d --wait                  stores only (development with uv run)
+#   docker compose --profile apps up -d --wait   stores, PDP on 127.0.0.1:8090, demo on 127.0.0.1:8081
+# Passwords and keys come from .env (copy .env.example). Ports bind to localhost only.
 name: adaptive-authz
 
 services:
@@ -30,6 +33,47 @@ services:
       retries: 20
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  pdp:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: packages/pdp-service/Dockerfile
+    env_file: .env
+    environment:
+      # Service names instead of the localhost URLs in .env; environment wins over env_file.
+      AUTHZ_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-authz}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-authz}
+      AUTHZ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      AUTHZ_SEED_ON_STARTUP: "true"
+    ports:
+      - "127.0.0.1:${PDP_HOST_PORT:-8090}:8080"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  demo:
+    profiles: ["apps"]
+    build:
+      context: .
+      dockerfile: packages/demo-app/Dockerfile
+    env_file: .env
+    environment:
+      AUTHZ_DEMO_PDP_URL: http://pdp:8080
+      AUTHZ_DEMO_LAB_MODE: "false"  # the browser arrives from Docker's gateway, never from loopback
+    ports:
+      - "127.0.0.1:${DEMO_HOST_PORT:-8081}:8081"
+    depends_on:
+      pdp: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
 volumes:
   pgdata:

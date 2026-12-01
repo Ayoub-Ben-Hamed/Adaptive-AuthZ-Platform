@@ -1,0 +1,15 @@
+# Only sources, lock file and seed go into the build context; never secrets or local state.
+.env
+.env.*
+.git
+.venv
+docs
+http
+tests
+**/__pycache__
+**/tests
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.hypothesis
+CLAUDE.md

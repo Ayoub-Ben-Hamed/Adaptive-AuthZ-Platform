@@ -1,0 +1,96 @@
+# Demo app (Acme portal) by hand, VS Code REST Client syntax. The client keeps cookies between requests.
+# Run the PDP on 8090 and the demo app on 8081 (see CLAUDE.md), with AUTHZ_DEMO_LAB_MODE=true.
+# Set @password to AUTHZ_DEMO_PASSWORD from .env. The browser is the better way to play the step-up
+# (pages, the simulated phone at /lab/phone); these requests show the HTTP behind each step.
+# Expected outputs: docs/modules/05-pep-demo-app/verification.md.
+@demo = http://127.0.0.1:8081
+@password = change-me
+
+########## 1. Lab: be at the Paris office on alice's laptop ##########
+
+### Lab page: sets the lab CSRF cookie; copy its value into the next request
+GET {{demo}}/lab
+
+### Choose network and device (csrf: the demo_lab_csrf cookie value)
+POST {{demo}}/lab
+Content-Type: application/x-www-form-urlencoded
+
+network=office&device=dev-alice-laptop&csrf=PASTE_demo_lab_csrf
+
+########## 2. Sign in ##########
+
+### Login form: sets demo_login_csrf
+GET {{demo}}/login
+
+### Sign in as alice: 303 to /, session cookie HttpOnly; the PDP receives LOGIN_SUCCESS first
+POST {{demo}}/login
+Content-Type: application/x-www-form-urlencoded
+
+username=alice&password={{password}}&csrf=PASTE_demo_login_csrf
+
+########## 3. Decisions ##########
+
+### LOW document: 200
+GET {{demo}}/documents/doc-handbook
+
+### MEDIUM finance document: 200
+GET {{demo}}/documents/fin-042
+
+### HIGH document, clearance MEDIUM: 403 page with a decision id, no reason codes
+GET {{demo}}/documents/fin-900
+
+### Same as a script: 403 Problem Details ACCESS_DENIED
+GET {{demo}}/documents/fin-900
+Accept: application/json
+
+### Not a PDP identifier: 404, the PDP is not asked
+GET {{demo}}/documents/FIN-900
+
+### HEAD and OPTIONS reach no endpoint: 405
+HEAD {{demo}}/documents/fin-042
+
+########## 4. Attacks ##########
+
+### Forged forwarded address from an untrusted peer: ignored (the PDP still sees the office address)
+GET {{demo}}/documents/fin-042
+X-Forwarded-For: 203.0.113.30
+
+### Cross-origin POST: 403 before the PEP, the PDP is not asked
+POST {{demo}}/expenses/exp-1001/pay
+Origin: http://evil.test
+Content-Type: application/x-www-form-urlencoded
+
+csrf=anything
+
+### Documentation endpoints are off: 404
+GET {{demo}}/openapi.json
+
+########## 5. Step-up as bob (sign out, choose dev-bob-laptop in /lab, sign in as bob) ##########
+
+### HIGH document with P3: 303 to /step-up/{id}
+GET {{demo}}/documents/fin-900
+
+### As a script: 401 with WWW-Authenticate insufficient_user_authentication, acr_values="mfa", max_age=900
+GET {{demo}}/documents/fin-900
+Accept: application/json
+
+### Read the code on the simulated phone
+GET {{demo}}/lab/phone
+
+### Submit it (csrf: the hidden field of any signed-in page): 303 back to /documents/fin-900
+POST {{demo}}/step-up/PASTE_ID
+Content-Type: application/x-www-form-urlencoded
+
+code=PASTE_CODE&csrf=PASTE_SESSION_CSRF
+
+### Now 200
+GET {{demo}}/documents/fin-900
+
+### Payout of 7,200 EUR: confirmation page (P6 accepts an MFA up to 300 s old)
+GET {{demo}}/expenses/exp-1002/pay
+
+### Pay: 303; a second time: 409 (paid once)
+POST {{demo}}/expenses/exp-1002/pay
+Content-Type: application/x-www-form-urlencoded
+
+csrf=PASTE_SESSION_CSRF

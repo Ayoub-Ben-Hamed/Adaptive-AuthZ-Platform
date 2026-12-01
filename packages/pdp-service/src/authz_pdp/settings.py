@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     max_body_bytes: int = Field(default=16_384, gt=0, le=1_048_576)
     seed_on_startup: bool = False
     seed_dir: Path = Path(__file__).resolve().parents[2] / "seed"
+    # Source-tree defaults; an installed package (the Docker image) sets both to where it copied the files.
+    alembic_ini: Path = Path(__file__).resolve().parents[2] / "alembic.ini"
     db_pool_size: int = Field(default=10, gt=0)
     store_timeout_seconds: float = Field(default=2.0, gt=0)
     redis_timeout_seconds: float = Field(default=0.05, gt=0, le=5)

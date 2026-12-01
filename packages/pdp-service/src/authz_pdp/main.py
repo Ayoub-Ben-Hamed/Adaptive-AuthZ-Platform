@@ -49,16 +49,16 @@ from authz_pdp.simulator.scenarios import Scenario, load_scenarios
 
 log = structlog.get_logger(__name__)
 
-ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 
-
-def alembic_head() -> str | None:
+def alembic_head(alembic_ini: Path) -> str | None:
     """The newest migration revision shipped with the code."""
-    return ScriptDirectory.from_config(Config(str(ALEMBIC_INI))).get_current_head()
+    return ScriptDirectory.from_config(Config(str(alembic_ini))).get_current_head()
 
 
-def _probes(engine: AsyncEngine, redis: Redis, runtime: PolicyRuntime) -> dict[str, Callable[[], Any]]:
-    head = alembic_head()
+def _probes(
+    engine: AsyncEngine, redis: Redis, runtime: PolicyRuntime, alembic_ini: Path
+) -> dict[str, Callable[[], Any]]:
+    head = alembic_head(alembic_ini)
 
     async def postgres() -> bool:
         async with engine.connect() as conn:
@@ -101,7 +101,7 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
     app.state.risk_service = risk_service
     app.state.event_history = PostgresEventHistory(db)
     app.state.event_ingestion = EventIngestion(app.state.event_history, risk_service)
-    app.state.probes = _probes(db, redis, runtime)
+    app.state.probes = _probes(db, redis, runtime, settings.alembic_ini)
     caches = Caches(RedisKv(redis))
     app.state.caches = caches
     app.state.rate_limiter = RateLimiter(RedisKv(redis), settings.rate_limit_per_minute)
