@@ -10,6 +10,8 @@ from authz_pdp.settings import Env, Settings
 
 from .conftest import PDP_DIR
 
+PEP_KEY = "startup-pep-key-0123456789"
+
 
 def settings(database_url: str, redis_url: str, **changes: object) -> Settings:
     values: dict[str, object] = {
@@ -18,6 +20,7 @@ def settings(database_url: str, redis_url: str, **changes: object) -> Settings:
         "redis_url": redis_url,
         "store_timeout_seconds": 1.0,
         "seed_dir": PDP_DIR / "seed",
+        "pep_api_keys": f"demo-app:{PEP_KEY}",
     }
     return Settings(**(values | changes))  # type: ignore[arg-type]
 
@@ -40,13 +43,23 @@ async def test_app_starts_seeds_and_is_ready(migrated: str, redis_url: str) -> N
 
 async def test_s_1_30_postgres_down_is_not_ready_and_still_denies(redis_url: str) -> None:
     unreachable = "postgresql+asyncpg://authz:x@127.0.0.1:1/authz"
-    app = create_app(settings(unreachable, redis_url), clock=lambda: datetime(2026, 11, 23, 9, tzinfo=UTC))
+    # A refused connection on Windows takes about 2 s, longer than the 250 ms deadline (which would answer
+    # DECISION_TIMEOUT); a 5 s deadline lets the 1 s store timeout surface as ATTRIBUTES_UNAVAILABLE.
+    app = create_app(
+        settings(unreachable, redis_url, decision_deadline_ms=5000),
+        clock=lambda: datetime(2026, 11, 23, 9, tzinfo=UTC),
+    )
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as client:
             ready = await client.get("/health/ready")
             assert ready.status_code == 503
             assert ready.json()["components"]["postgres"] == "DOWN"
-            decision = await client.post("/api/v1/authorize", json=AUTHORIZE_EXAMPLE)
+            decision = await client.post(
+                "/api/v1/authorize", json=AUTHORIZE_EXAMPLE, headers={"X-Api-Key": PEP_KEY}
+            )
             assert decision.status_code == 200
-            assert decision.json()["decision"] == "DENY"
+            assert (decision.json()["decision"], decision.json()["reasons"]) == (
+                "DENY",
+                ["ATTRIBUTES_UNAVAILABLE"],
+            )

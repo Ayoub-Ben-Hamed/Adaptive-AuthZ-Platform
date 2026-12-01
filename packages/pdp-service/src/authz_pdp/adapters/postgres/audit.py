@@ -86,17 +86,30 @@ class AuditWriter:
         while not self._queue.empty():
             batch = [self._queue.get_nowait() for _ in range(min(self._batch_size, self._queue.qsize()))]
             await self._write_batch(batch)
+            for _ in batch:
+                self._queue.task_done()
 
     async def run(self) -> None:
-        """Background task: wait for one record, take whatever else is queued, write as one batch."""
+        """Background task: wait for one record, take whatever else is queued, write as one batch.
+        ``task_done`` is called only after the write, so ``stop`` can wait for in-flight batches."""
         while True:
             batch = [await self._queue.get()]
             while len(batch) < self._batch_size and not self._queue.empty():
                 batch.append(self._queue.get_nowait())
-            await self._write_batch(batch)
+            try:
+                await self._write_batch(batch)
+            finally:
+                for _ in batch:
+                    self._queue.task_done()
 
-    async def stop(self, task: asyncio.Task[None]) -> None:
-        """Cancel the background task, then flush what is left."""
+    async def stop(self, task: asyncio.Task[None], drain_seconds: float = 5.0) -> None:
+        """Shutdown: let the task finish what is queued (including a batch in flight), then cancel it while
+        it waits on an empty queue. Cancelling it mid-write would lose a batch already taken off the queue."""
+        if not task.done():
+            try:
+                await asyncio.wait_for(self._queue.join(), drain_seconds)
+            except TimeoutError:
+                log.warning("audit_drain_timeout", left=self._queue.qsize())
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
