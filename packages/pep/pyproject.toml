@@ -1,0 +1,13 @@
+[project]
+name = "authz-pep"
+version = "0.1.0"
+description = "Policy Enforcement Point for FastAPI apps: PDP client, route declarations, dependency and ASGI middleware."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi==0.165.0",
+    "httpx==0.29.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"

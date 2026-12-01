@@ -1,5 +1,5 @@
 [tool.uv.workspace]
-members = ["packages/authz-core", "packages/pdp-service"]
+members = ["packages/authz-core", "packages/pdp-service", "packages/pep"]
 
 [tool.uv]
 required-version = ">=0.13"
@@ -31,7 +31,7 @@ ignore = ["PLR2004", "PLR0913", "PLR0911"]  # PLR0911: match statements dispatch
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/authz-core/src", "packages/pdp-service/src"]
+mypy_path = ["packages/authz-core/src", "packages/pdp-service/src", "packages/pep/src"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
@@ -44,7 +44,7 @@ init_typed = true
 warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
-testpaths = ["packages/authz-core/tests", "packages/pdp-service/tests"]
+testpaths = ["packages/authz-core/tests", "packages/pdp-service/tests", "packages/pep/tests"]
 addopts = "-ra --strict-markers --import-mode=importlib"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
@@ -52,4 +52,4 @@ asyncio_default_test_loop_scope = "session"
 markers = ["integration: needs Docker (Testcontainers)"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["authz_core", "authz_pdp"]
+known-first-party = ["authz_core", "authz_pdp", "authz_pep"]

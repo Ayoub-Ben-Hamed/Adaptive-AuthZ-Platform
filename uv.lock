@@ -6,6 +6,7 @@ requires-python = "==3.14.*"
 members = [
     "authz-core",
     "authz-pdp",
+    "authz-pep",
 ]
 
 [manifest.dependency-groups]
@@ -195,6 +196,21 @@ requires-dist = [
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.1.9" },
     { name = "structlog", specifier = "==26.1.0" },
     { name = "uvicorn", specifier = "==0.54.0" },
+]
+
+[[package]]
+name = "authz-pep"
+version = "0.1.0"
+source = { editable = "packages/pep" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = "==0.165.0" },
+    { name = "httpx", specifier = "==0.29.0" },
 ]
 
 [[package]]
