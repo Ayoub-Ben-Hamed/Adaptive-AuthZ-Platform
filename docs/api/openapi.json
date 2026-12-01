@@ -1539,7 +1539,12 @@
           "STEP_UP_UNAVAILABLE",
           "RISK_UNAVAILABLE",
           "AUDIT_UNAVAILABLE",
-          "NOT_EVALUATED"
+          "NOT_EVALUATED",
+          "SESSION_UNKNOWN",
+          "SESSION_ENDED",
+          "ATTRIBUTES_UNAVAILABLE",
+          "NO_ACTIVE_RELEASE",
+          "DECISION_TIMEOUT"
         ],
         "title": "ReasonCode",
         "type": "string"
