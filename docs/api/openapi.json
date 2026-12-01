@@ -2481,6 +2481,12 @@
         "scheme": "basic",
         "type": "http"
       },
+      "pepKey": {
+        "description": "One key per PEP",
+        "in": "header",
+        "name": "X-Api-Key",
+        "type": "apiKey"
+      },
       "producerKey": {
         "in": "header",
         "name": "X-Api-Key",
@@ -2490,7 +2496,7 @@
   },
   "info": {
     "title": "Adaptive Authorization Platform PDP",
-    "version": "0.3.0-module3"
+    "version": "0.4.0-module4"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4949,8 +4955,28 @@
     },
     "/api/v1/authorize": {
       "post": {
-        "description": "Validate, check the context against the PDP clock, then decide.",
+        "description": "Authenticate the PEP, validate, check the context against the PDP clock, then decide.",
         "operationId": "authorize_api_v1_authorize_post",
+        "parameters": [
+          {
+            "description": "Optional; a retry with the same key and body within 60 s replays the decision",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional; a retry with the same key and body within 60 s replays the decision",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4994,7 +5020,7 @@
                 }
               }
             },
-            "description": "A decision. Module 1 placeholder: always DENY NOT_EVALUATED."
+            "description": "A decision. Every dependency failure is a DENY with its own reason code."
           },
           "400": {
             "content": {
@@ -5058,6 +5084,16 @@
             },
             "description": "Bad Request"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Missing or unknown PEP key"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -5077,6 +5113,26 @@
               }
             },
             "description": "Content type is not application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Idempotency-Key reused with another request body"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limit of this PEP exceeded; see Retry-After"
           },
           "500": {
             "content": {
@@ -5105,6 +5161,11 @@
             "description": "Internal Server Error"
           }
         },
+        "security": [
+          {
+            "pepKey": []
+          }
+        ],
         "summary": "Decide ALLOW, STEP_UP or DENY for one request",
         "tags": [
           "decision"

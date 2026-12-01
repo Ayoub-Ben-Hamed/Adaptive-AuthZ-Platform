@@ -20,6 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from authz_core.model import AuthEvent, AuthorizationRequest
 from authz_core.policy.model import NamedCondition, Policy
 from authz_pdp.adapters.ipintel import load_ip_table
+from authz_pdp.adapters.kv import RedisKv
+from authz_pdp.adapters.postgres.audit import AuditWriter
 from authz_pdp.adapters.postgres.engine import create_engine
 from authz_pdp.adapters.postgres.repositories import (
     PostgresDeviceRegistry,
@@ -31,12 +33,14 @@ from authz_pdp.adapters.redis.risk_store import RedisRiskStateStore
 from authz_pdp.api import admin, authorize, events, health, risk
 from authz_pdp.api.body_limit import BodyLimitMiddleware
 from authz_pdp.api.errors import install_error_handlers
-from authz_pdp.application.decision_service import DecisionService, PlaceholderDecisionService
+from authz_pdp.application.caches import Caches, RateLimiter
+from authz_pdp.application.decision_service import DecisionService, PdpDecisionService
 from authz_pdp.application.event_ingestion import EventIngestion
 from authz_pdp.application.policy_runtime import PolicyRuntime
 from authz_pdp.application.policy_service import PolicyService
 from authz_pdp.application.risk_service import RiskService
 from authz_pdp.logs import configure_logging
+from authz_pdp.security.pep import parse_pep_keys
 from authz_pdp.seed.loader import load_seed, read_seed
 from authz_pdp.settings import Env, Settings
 from authz_pdp.simulator.scenarios import Scenario, load_scenarios
@@ -96,7 +100,40 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
     app.state.event_history = PostgresEventHistory(db)
     app.state.event_ingestion = EventIngestion(app.state.event_history, risk_service)
     app.state.probes = _probes(db, redis, runtime)
+    caches = Caches(RedisKv(redis))
+    app.state.caches = caches
+    app.state.rate_limiter = RateLimiter(RedisKv(redis), settings.rate_limit_per_minute)
+    app.state.audit = AuditWriter(db, queue_size=settings.audit_queue_size)
+    if app.state.decision_service is None:
+        app.state.decision_service = PdpDecisionService(
+            subjects=subjects,
+            resources=app.state.pip[1],
+            devices=devices,
+            risk=risk_service,
+            runtime=runtime,
+            caches=caches,
+            audit=app.state.audit,
+            ips=app.state.ip_table,
+            clock=app.state.clock,
+            deadline_ms=settings.decision_deadline_ms,
+        )
     return service
+
+
+def _init_state(
+    app: FastAPI, settings: Settings, decision_service: DecisionService | None, clock: Callable[[], datetime]
+) -> None:
+    """What the app needs before the lifespan: settings, keys, clock, files read once."""
+    app.state.settings = settings
+    # None until the lifespan builds the real service; tests may inject their own.
+    app.state.decision_service = decision_service
+    app.state.pep_keys = parse_pep_keys(settings.pep_api_keys)
+    app.state.clock = clock
+    app.state.probes = {}
+    app.state.policy_runtime = PolicyRuntime()
+    app.state.ip_table = load_ip_table(settings.seed_dir / "ip-intel.json")
+    app.state.seed_data = read_seed(settings.seed_dir)
+    app.state.scenarios = load_scenarios(settings.seed_dir / "scenarios")
 
 
 def create_app(
@@ -121,8 +158,13 @@ def create_app(
         service = _wire(app, settings, db, redis)
         if settings.seed_on_startup:
             await load_seed(db, settings.seed_dir)
+            await app.state.caches.bump_epoch()
         await runtime.refresh(service)
         reloader = asyncio.create_task(runtime.run(service, settings.policy_reload_seconds))
+        audit: AuditWriter = app.state.audit
+        audit_task = asyncio.create_task(audit.run())
+        if not app.state.pep_keys:
+            log.warning("decision_api_closed", reason="AUTHZ_PEP_API_KEYS not set: every PEP gets 401")
         if settings.event_producer_api_key is None:
             log.warning("event_api_disabled", reason="AUTHZ_EVENT_PRODUCER_API_KEY not set")
         if settings.admin_password is None:
@@ -134,6 +176,7 @@ def create_app(
             reloader.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await reloader
+            await audit.stop(audit_task)
             await redis.aclose()
             if engine is None:
                 await db.dispose()
@@ -142,19 +185,12 @@ def create_app(
     local = settings.env is Env.LOCAL
     app = FastAPI(
         title="Adaptive Authorization Platform PDP",
-        version="0.3.0-module3",
+        version="0.4.0-module4",
         lifespan=lifespan,
         docs_url="/docs" if local else None,
         redoc_url=None,
     )
-    app.state.settings = settings
-    app.state.decision_service = decision_service or PlaceholderDecisionService()
-    app.state.clock = clock
-    app.state.probes = {}
-    app.state.policy_runtime = PolicyRuntime()
-    app.state.ip_table = load_ip_table(settings.seed_dir / "ip-intel.json")
-    app.state.seed_data = read_seed(settings.seed_dir)
-    app.state.scenarios = load_scenarios(settings.seed_dir / "scenarios")
+    _init_state(app, settings, decision_service, clock)
     install_error_handlers(app)
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.include_router(authorize.router)
@@ -180,6 +216,7 @@ def _openapi(app: FastAPI) -> dict[str, Any]:
     doc["components"]["securitySchemes"] = {
         "adminBasic": {"type": "http", "scheme": "basic"},
         "producerKey": {"type": "apiKey", "in": "header", "name": "X-Api-Key"},
+        "pepKey": {"type": "apiKey", "in": "header", "name": "X-Api-Key", "description": "One key per PEP"},
     }
     for path, operations in doc["paths"].items():
         if path.startswith("/api/v1/admin"):
@@ -188,5 +225,8 @@ def _openapi(app: FastAPI) -> dict[str, Any]:
         if path == "/api/v1/events":
             for operation in operations.values():
                 operation["security"] = [{"producerKey": []}]
+        if path == "/api/v1/authorize":
+            for operation in operations.values():
+                operation["security"] = [{"pepKey": []}]
     app.openapi_schema = doc
     return doc

@@ -1,4 +1,5 @@
-"""Decision API contract: placeholder decision and each error row of plan.md 4.4 (S-1-01 to S-1-14)."""
+"""Decision API HTTP contract with the placeholder service: errors of Module 1 (S-1-01 to S-1-14) and the
+Module 4 additions (PEP key, Cache-Control, Idempotency-Key format)."""
 
 import copy
 import json
@@ -11,11 +12,13 @@ import pytest
 from fastapi import FastAPI
 
 from authz_core.model import AUTHORIZE_EXAMPLE, AuthorizationRequest, Decision
+from authz_pdp.application.decision_service import PlaceholderDecisionService
 from authz_pdp.main import create_app
 from authz_pdp.settings import Env, Settings
 
 NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 URL = "/api/v1/authorize"
+PEP_KEY = "test-pep-key-0123456789"
 
 
 def settings(**changes: Any) -> Settings:
@@ -24,21 +27,24 @@ def settings(**changes: Any) -> Settings:
         "database_url": "postgresql+asyncpg://unused/unused",
         "redis_url": "redis://unused",
         "max_body_bytes": 16_384,
+        "pep_api_keys": f"demo-app:{PEP_KEY}",
     }
     return Settings(**(values | changes))
 
 
 class ExplodingService:
-    async def decide(self, request: AuthorizationRequest) -> Decision:
+    async def decide(
+        self, request: AuthorizationRequest, *, pep_id: str, idempotency_key: str | None = None
+    ) -> Decision:
         raise RuntimeError("database password is hunter2")
 
 
 @pytest.fixture
 def make_client() -> Callable[..., httpx.AsyncClient]:
     def make(app: FastAPI | None = None) -> httpx.AsyncClient:
-        app = app or create_app(settings(), clock=lambda: NOW)
+        app = app or create_app(settings(), decision_service=PlaceholderDecisionService(), clock=lambda: NOW)
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-        return httpx.AsyncClient(transport=transport, base_url="http://pdp")
+        return httpx.AsyncClient(transport=transport, base_url="http://pdp", headers={"X-Api-Key": PEP_KEY})
 
     return make
 
@@ -165,3 +171,27 @@ async def test_wrong_method_and_unknown_path(client: httpx.AsyncClient) -> None:
 
 async def test_docs_are_hidden_outside_local(client: httpx.AsyncClient) -> None:
     assert (await client.get("/docs")).status_code == 404
+
+
+@pytest.mark.parametrize("key", [None, "wrong-key-0123456789", ""], ids=["missing", "wrong", "empty"])
+async def test_s_4_83_a_pep_without_a_valid_key_is_refused(
+    make_client: Callable[..., httpx.AsyncClient], key: str | None
+) -> None:
+    async with make_client() as c:
+        headers = {"X-Api-Key": key} if key is not None else {}
+        if key is None:
+            del c.headers["X-Api-Key"]
+        problem = assert_problem(await c.post(URL, json=body(), headers=headers), 401, "UNAUTHENTICATED")
+    assert "decision" in problem
+
+
+async def test_decisions_are_never_cached_by_clients(client: httpx.AsyncClient) -> None:
+    response = await client.post(URL, json=body())
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("key", ["short", "has spaces in it", "x" * 65])
+async def test_idempotency_key_format(client: httpx.AsyncClient, key: str) -> None:
+    assert_problem(
+        await client.post(URL, json=body(), headers={"Idempotency-Key": key}), 400, "INVALID_REQUEST"
+    )

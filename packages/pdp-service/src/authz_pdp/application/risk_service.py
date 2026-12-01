@@ -2,9 +2,11 @@
 
 from datetime import datetime
 
+from authz_core.model import Device, Subject
 from authz_core.pip.ipintel import IpIntelligence
 from authz_core.pip.ports import DeviceRegistry, SubjectSource
 from authz_core.risk.engine import RiskAssessment, assess
+from authz_core.risk.facts import SessionFacts
 from authz_core.risk.ports import RiskStateStore
 from authz_core.risk.rules import RiskContext
 from authz_core.risk.settings import LevelThresholds, RiskSettings
@@ -48,3 +50,15 @@ class RiskService:
     async def assess(self, user_id: str, session_id: str | None, now: datetime) -> RiskAssessment:
         """Score, level, every contribution and the projection at ``now``."""
         return assess(await self.context(user_id, session_id, now), self._settings, self._thresholds)
+
+    async def assess_session(
+        self, session: SessionFacts, subject: Subject | None, session_device: Device | None, now: datetime
+    ) -> RiskAssessment:
+        """The decision path: the session facts, subject and the session's device were already fetched
+        (through the attribute cache), so only the user's facts are read here."""
+        user = await self.store.user_facts(session.user_id)
+        registered: frozenset[str] = frozenset()
+        if session_device is not None and session_device.user_id == session.user_id:
+            registered = frozenset({session_device.id})
+        context = RiskContext(user, session, subject, registered, self._ips, now)
+        return assess(context, self._settings, self._thresholds)
