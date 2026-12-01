@@ -64,8 +64,10 @@ def forget_session(conn: HTTPConnection) -> None:
 
 
 def observed_ip(conn: HTTPConnection) -> str | None:
-    """The client address this app believes (see ``client_context``)."""
-    return connection_ip(conn, demo(conn).proxies)
+    """The client address this app believes (see ``client_context``), or the lab's simulated one."""
+    from authz_demo.routes.lab import simulated_ip  # noqa: PLC0415 (lab imports this module)
+
+    return simulated_ip(conn, connection_ip(conn, demo(conn).proxies))
 
 
 def observed_device(conn: HTTPConnection) -> str | None:

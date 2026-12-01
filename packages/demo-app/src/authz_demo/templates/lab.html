@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Lab{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Lab: simulate where this browser is</h1>
+  <p class="muted">Applies only to a browser on this machine (loopback). Everything chosen here is logged as simulated.</p>
+  <form method="post" action="/lab">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p><label>Network
+      <select name="network">
+        <option value="">Real address (127.0.0.1)</option>
+        {% for key, (ip, label) in locations.items() %}
+          <option value="{{ key }}" {% if key == current_network %}selected{% endif %}>{{ label }}: {{ ip }}</option>
+        {% endfor %}
+      </select></label></p>
+    <p><label>Device
+      <select name="device">
+        <option value="">No device cookie</option>
+        {% for d in devices %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+      </select></label></p>
+    <button type="submit">Apply</button>
+  </form>
+  <p><a href="/lab/phone" target="_blank">Open the simulated phones</a></p>
+</div>
+{% endblock %}

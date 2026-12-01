@@ -138,7 +138,12 @@ class Demo:
 
 
 @asynccontextmanager
-async def running(mode: Mode = Mode.DEPENDENCY, **overrides: Any) -> AsyncIterator[Demo]:
+async def running(
+    mode: Mode = Mode.DEPENDENCY,
+    *,
+    peer: str = "198.51.100.10",
+    **overrides: Any,
+) -> AsyncIterator[Demo]:
     """Start the app (lifespan included, so the coverage check runs) with a fake platform."""
     platform, clock = FakePlatform(), Clock()
     app = create_app(
@@ -150,7 +155,7 @@ async def running(mode: Mode = Mode.DEPENDENCY, **overrides: Any) -> AsyncIterat
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app, client=("198.51.100.10", 50000)), base_url=ORIGIN
+            transport=httpx.ASGITransport(app=app, client=(peer, 50000)), base_url=ORIGIN
         ) as http,
     ):
         yield Demo(app, platform, clock, http)

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Phones{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Simulated phones</h1>
+  <p class="muted">The last codes each user received. In a real deployment this is the user's own device.</p>
+  <table>
+    <tr><th>User</th><th>Code</th><th>Sent at</th><th>For</th></tr>
+    {% for user, messages in inbox.items() %}
+      {% for m in messages %}
+        <tr><td>{{ users[user].display_name if user in users else user }}</td><td><code>{{ m.code }}</code></td><td>{{ m.issued_at.strftime("%H:%M:%S") }}</td><td>{{ m.purpose }}</td></tr>
+      {% endfor %}
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}
