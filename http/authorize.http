@@ -1,44 +1,241 @@
-### Valid request: Module 1 answers DENY NOT_EVALUATED (expected output in docs/modules/01-setup-domain-model/verification.md)
-POST http://localhost:8080/api/v1/authorize
+# Decision API: every scenario you can try by hand. VS Code REST Client syntax ({{$datetime ...}} is the
+# current time, so auth_time and occurred_at stay within the PDP's bounds).
+# Set @pep to the key after "demo-app:" in AUTHZ_PEP_API_KEYS, @producer to AUTHZ_EVENT_PRODUCER_API_KEY.
+# Expected outputs: docs/modules/04-decision-api-caching/verification.md. All 44 rows of decision-model.md
+# section 8 run automatically in tests/api/test_decision_scenarios.py.
+# Note: R4 (unusual hour) depends on when you run this; at night (Paris) alice gets +10.
+@base = http://localhost:8090/api/v1
+@pep = change-me
+@producer = change-me
+
+########## 1. Sessions: the PDP only decides for sessions whose login was reported ##########
+
+### alice logs in at the office on her registered laptop
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{producer}}
+
+{"event_id": "{{$guid}}", "type": "LOGIN_SUCCESS", "user_id": "alice", "session_id": "s-http-alice",
+ "ip": "198.51.100.10", "device_id": "dev-alice-laptop", "occurred_at": "{{$datetime iso8601}}", "source": "http-file"}
+
+### bob logs in at the office
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{producer}}
+
+{"event_id": "{{$guid}}", "type": "LOGIN_SUCCESS", "user_id": "bob", "session_id": "s-http-bob",
+ "ip": "198.51.100.10", "device_id": "dev-bob-laptop", "occurred_at": "{{$datetime iso8601}}", "source": "http-file"}
+
+### erin logs in from home
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{producer}}
+
+{"event_id": "{{$guid}}", "type": "LOGIN_SUCCESS", "user_id": "erin", "session_id": "s-http-erin",
+ "ip": "203.0.113.10", "device_id": "dev-erin-laptop", "occurred_at": "{{$datetime iso8601}}", "source": "http-file"}
+
+########## 2. Decisions ##########
+
+### D-02 alice reads a MEDIUM finance document: ALLOW (send twice: the second is a cache hit in the audit)
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "alice"}, "resource": {"type": "document", "id": "fin-042"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-alice", "device_id": "dev-alice-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
+
+### D-05 alice reads a HIGH document: DENY NO_APPLICABLE_POLICY
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "alice"}, "resource": {"type": "document", "id": "fin-900"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-alice", "device_id": "dev-alice-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
+
+### D-06 bob reads a HIGH document: STEP_UP, obligation acr mfa, max_age 900
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "bob"}, "resource": {"type": "document", "id": "fin-900"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-bob", "device_id": "dev-bob-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
+
+### Step-up done: the IdP or the app reports it (risk recovery)
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{producer}}
+
+{"event_id": "{{$guid}}", "type": "STEP_UP_SUCCESS", "user_id": "bob", "session_id": "s-http-bob",
+ "ip": "198.51.100.10", "device_id": "dev-bob-laptop", "occurred_at": "{{$datetime iso8601}}", "source": "http-file"}
+
+### D-07 the same request with acr mfa and a fresh auth_time: ALLOW STEP_UP_SATISFIED
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "bob"}, "resource": {"type": "document", "id": "fin-900"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-bob", "device_id": "dev-bob-laptop", "acr": "mfa",
+             "auth_time": "{{$datetime iso8601 -1 m}}", "channel": "web"}}
+
+### D-08 MFA 20 minutes old: STEP_UP again
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "bob"}, "resource": {"type": "document", "id": "fin-900"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-bob", "device_id": "dev-bob-laptop", "acr": "mfa",
+             "auth_time": "{{$datetime iso8601 -20 m}}", "channel": "web"}}
+
+### D-21 bob approves 7200 EUR: STEP_UP (director, above 5000)
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "bob"}, "resource": {"type": "expense", "id": "exp-1002"}, "action": "approve",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-bob", "device_id": "dev-bob-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
+
+### D-23 bob approves his own expense: DENY GUARDRAIL_DENY (separation of duties)
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "bob"}, "resource": {"type": "expense", "id": "exp-1003"}, "action": "approve",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-bob", "device_id": "dev-bob-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
+
+### D-30 erin administers the ops console from home: DENY NO_APPLICABLE_POLICY
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "erin"}, "resource": {"type": "ops_console", "id": "ops-console-prod"}, "action": "admin",
+ "context": {"ip": "203.0.113.10", "session_id": "s-http-erin", "device_id": "dev-erin-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
+
+### D-31 the same with break-glass INC-4711: STEP_UP max_age 300, BREAK_GLASS_USED, advice AUDIT_ALERT
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "erin"}, "resource": {"type": "ops_console", "id": "ops-console-prod"}, "action": "admin",
+ "context": {"ip": "203.0.113.10", "session_id": "s-http-erin", "device_id": "dev-erin-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web", "break_glass": true, "ticket_id": "INC-4711"}}
+
+### D-33 break-glass with a ticket that is not an incident id: DENY NO_APPLICABLE_POLICY
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "erin"}, "resource": {"type": "ops_console", "id": "ops-console-prod"}, "action": "admin",
+ "context": {"ip": "203.0.113.10", "session_id": "s-http-erin", "device_id": "dev-erin-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web", "break_glass": true, "ticket_id": "urgent"}}
+
+########## 3. Risk-driven decisions ##########
+
+### The attacker logs in as alice from Sao Paulo on a new device (R2 20 + R3 40 = 60 HIGH)
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{producer}}
+
+{"event_id": "{{$guid}}", "type": "LOGIN_SUCCESS", "user_id": "alice", "session_id": "s-http-evil",
+ "ip": "203.0.113.30", "device_id": "dev-evil", "occurred_at": "{{$datetime iso8601}}", "source": "http-file"}
+
+### D-13 the attacker reads the handbook (LOW): STEP_UP RISK_REQUIRES_STEP_UP
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "alice"}, "resource": {"type": "document", "id": "doc-handbook"}, "action": "read",
+ "context": {"ip": "203.0.113.30", "session_id": "s-http-evil", "device_id": "dev-evil", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -1 m}}", "channel": "web"}}
+
+### Three MFA failures on that session (R1 25): the session reaches 85 CRITICAL
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{producer}}
+
+{"event_id": "{{$guid}}", "type": "MFA_FAILURE", "user_id": "alice", "session_id": "s-http-evil",
+ "ip": "203.0.113.30", "device_id": "dev-evil", "occurred_at": "{{$datetime iso8601}}", "source": "http-file"}
+
+### (send the MFA_FAILURE above three times, then) D-14-like: DENY RISK_CRITICAL with TERMINATE_SESSION
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "alice"}, "resource": {"type": "document", "id": "doc-handbook"}, "action": "read",
+ "context": {"ip": "203.0.113.30", "session_id": "s-http-evil", "device_id": "dev-evil", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -1 m}}", "channel": "web"}}
+
+########## 4. Failure modes ##########
+
+### No PEP key: 401 UNAUTHENTICATED, decision DENY
+POST {{base}}/authorize
 Content-Type: application/json
 
-{
-  "subject": {"id": "alice"},
-  "resource": {"type": "document", "id": "fin-042"},
-  "action": "read",
-  "context": {
-    "ip": "198.51.100.10",
-    "session_id": "s-7f3a",
-    "device_id": "dev-alice-laptop",
-    "acr": "pwd",
-    "auth_time": "2026-11-23T08:55:00Z",
-    "channel": "web"
-  }
-}
+{"subject": {"id": "alice"}, "resource": {"type": "document", "id": "fin-042"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-alice", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
 
 ### Forged attribute: 400 UNKNOWN_ATTRIBUTE
-POST http://localhost:8080/api/v1/authorize
+POST {{base}}/authorize
 Content-Type: application/json
+X-Api-Key: {{pep}}
 
-{
-  "subject": {"id": "alice", "department": "hr"},
-  "resource": {"type": "document", "id": "fin-042"},
-  "action": "read",
-  "context": {"ip": "198.51.100.10", "session_id": "s-7f3a", "acr": "pwd",
-              "auth_time": "2026-11-23T08:55:00Z", "channel": "web"}
-}
+{"subject": {"id": "alice", "department": "hr"}, "resource": {"type": "document", "id": "fin-042"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-alice", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
 
-### String instead of boolean: 400 INVALID_REQUEST (strict mode, no coercion)
-POST http://localhost:8080/api/v1/authorize
+### Unknown session: DENY SESSION_UNKNOWN
+POST {{base}}/authorize
 Content-Type: application/json
+X-Api-Key: {{pep}}
 
-{
-  "subject": {"id": "alice"},
-  "resource": {"type": "document", "id": "fin-042"},
-  "action": "read",
-  "context": {"ip": "198.51.100.10", "session_id": "s-7f3a", "acr": "pwd",
-              "auth_time": "2026-11-23T08:55:00Z", "channel": "web", "break_glass": "true"}
-}
+{"subject": {"id": "alice"}, "resource": {"type": "document", "id": "fin-042"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-never-seen", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
 
-### Readiness: Postgres, Redis, schema at head
-GET http://localhost:8080/health/ready
+### alice's session presented for bob: DENY SESSION_UNKNOWN
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "bob"}, "resource": {"type": "document", "id": "fin-042"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-alice", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
+
+### Idempotency: send twice with the same key: same decision_id; change the resource: 422
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+Idempotency-Key: http-file-retry-001
+
+{"subject": {"id": "alice"}, "resource": {"type": "document", "id": "fin-042"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-alice", "device_id": "dev-alice-laptop", "acr": "pwd",
+             "auth_time": "2026-12-01T09:00:00Z", "channel": "web"}}
+
+### alice logs out
+POST {{base}}/events
+Content-Type: application/json
+X-Api-Key: {{producer}}
+
+{"event_id": "{{$guid}}", "type": "LOGOUT", "user_id": "alice", "session_id": "s-http-alice",
+ "ip": "198.51.100.10", "device_id": "dev-alice-laptop", "occurred_at": "{{$datetime iso8601}}", "source": "http-file"}
+
+### After logout: DENY SESSION_ENDED with TERMINATE_SESSION
+POST {{base}}/authorize
+Content-Type: application/json
+X-Api-Key: {{pep}}
+
+{"subject": {"id": "alice"}, "resource": {"type": "document", "id": "fin-042"}, "action": "read",
+ "context": {"ip": "198.51.100.10", "session_id": "s-http-alice", "device_id": "dev-alice-laptop", "acr": "pwd",
+             "auth_time": "{{$datetime iso8601 -5 m}}", "channel": "web"}}
+
+# Redis down: `docker compose stop redis`, then any decision above: LOW and MEDIUM sensitivity give STEP_UP
+# with RISK_UNAVAILABLE, HIGH gives DENY. `docker compose start redis` afterwards.
+# Postgres down: `docker compose stop postgres`, then a request for a subject not yet in the attribute cache
+# (for example erin after 5 minutes): DENY ATTRIBUTES_UNAVAILABLE.
+# Rate limit: set AUTHZ_RATE_LIMIT_PER_MINUTE=3 and send four requests within a minute: 429 with Retry-After.
