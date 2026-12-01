@@ -20,6 +20,22 @@ async def _seed(settings: Settings) -> None:
         await load_seed(engine, settings.seed_dir)
     finally:
         await engine.dispose()
+    # Subjects, resources or devices may have changed: invalidate every cached attribute and decision.
+    from redis.asyncio import Redis  # noqa: PLC0415
+
+    from authz_pdp.adapters.kv import RedisKv  # noqa: PLC0415
+    from authz_pdp.application.caches import Caches  # noqa: PLC0415
+
+    redis = Redis.from_url(settings.redis_url.get_secret_value())
+    try:
+        await Caches(RedisKv(redis)).bump_epoch()
+    except Exception as exc:
+        raise SeedError(
+            f"seed loaded, but the cache epoch could not be bumped ({type(exc).__name__}): cached attributes "
+            "may be stale for up to 300 s; rerun when Redis is up"
+        ) from exc
+    finally:
+        await redis.aclose()
 
 
 def export_openapi(target: Path) -> None:

@@ -39,6 +39,8 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "FORBIDDEN"
     EVENT_IN_FUTURE = "EVENT_IN_FUTURE"
     RISK_UNAVAILABLE = "RISK_UNAVAILABLE"
+    RATE_LIMITED = "RATE_LIMITED"
+    IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT"
 
 
 class FieldError(BaseModel):
@@ -81,6 +83,8 @@ _STATUS = {
     ErrorCode.FORBIDDEN: (403, "Forbidden"),
     ErrorCode.EVENT_IN_FUTURE: (400, "Event in the future"),
     ErrorCode.RISK_UNAVAILABLE: (503, "Risk state unavailable"),
+    ErrorCode.RATE_LIMITED: (429, "Too many requests"),
+    ErrorCode.IDEMPOTENCY_CONFLICT: (422, "Idempotency key reused with another request"),
 }
 
 

@@ -619,7 +619,9 @@
           "NO_ACTIVE_RELEASE",
           "FORBIDDEN",
           "EVENT_IN_FUTURE",
-          "RISK_UNAVAILABLE"
+          "RISK_UNAVAILABLE",
+          "RATE_LIMITED",
+          "IDEMPOTENCY_CONFLICT"
         ],
         "title": "ErrorCode",
         "type": "string"

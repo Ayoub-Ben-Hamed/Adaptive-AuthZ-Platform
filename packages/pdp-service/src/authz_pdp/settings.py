@@ -8,6 +8,7 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from authz_core.risk.settings import LevelThresholds
+from authz_pdp.security.pep import parse_pep_keys
 
 
 class Env(StrEnum):
@@ -39,10 +40,15 @@ class Settings(BaseSettings):
     risk_medium: int = 30
     risk_high: int = 60
     risk_critical: int = 85
+    pep_api_keys: SecretStr | None = None
+    rate_limit_per_minute: int = Field(default=1200, gt=0)
+    decision_deadline_ms: int = Field(default=250, gt=0, le=5000)
+    audit_queue_size: int = Field(default=1000, gt=0)
 
     @model_validator(mode="after")
     def _risk_thresholds_ascend(self) -> Self:
         self.risk_thresholds()  # raises ValueError if they do not ascend within 1..100
+        parse_pep_keys(self.pep_api_keys)  # raises on a malformed entry, at startup
         return self
 
     def risk_thresholds(self) -> LevelThresholds:
