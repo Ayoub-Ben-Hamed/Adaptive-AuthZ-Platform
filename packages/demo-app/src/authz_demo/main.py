@@ -20,7 +20,7 @@ from authz_demo.forms import FormError
 from authz_demo.hooks import DemoHooks
 from authz_demo.logs import configure_logging
 from authz_demo.origin_guard import OriginGuard
-from authz_demo.routes import auth, documents, expenses, hr, ops, pages
+from authz_demo.routes import auth, documents, expenses, hr, ops, pages, stepup
 from authz_demo.sessions import SessionStore
 from authz_demo.settings import DemoSettings
 from authz_demo.users import PasswordCheck, load_users
@@ -96,7 +96,7 @@ def create_app(
         content=load_content(),
     )
     app.state.pep = pep
-    for module in (pages, auth, documents, expenses, hr, ops):
+    for module in (pages, auth, stepup, documents, expenses, hr, ops):
         app.include_router(module.build(pep))
     app.mount("/static", StaticFiles(directory=str(files("authz_demo").joinpath("static"))), name="static")
     pep.public_mount("/static", "stylesheet only; nothing protected is ever placed there")

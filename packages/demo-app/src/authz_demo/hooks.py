@@ -1,18 +1,18 @@
 """The demo's side of the PEP: building the request context and turning refusals into HTTP."""
 
 import secrets
-from datetime import timedelta
 
 import structlog
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import RedirectResponse, Response
 
 from authz_demo.events import EventType
+from authz_demo.mfa import PENDING_TTL
 from authz_demo.sessions import PendingStepUp, Session
 from authz_demo.web import (
     clear_session_cookie,
     demo,
-    forget_session,
+    end_session,
     load_session,
     observed_device,
     observed_ip,
@@ -34,9 +34,7 @@ from authz_pep import (
 
 log = structlog.get_logger("authz_demo.pep")
 
-PENDING_TTL = timedelta(minutes=5)
 MAX_PENDING = 5
-BREAK_GLASS_TTL = timedelta(minutes=5)
 
 
 class DemoHooks:
@@ -155,12 +153,7 @@ class DemoHooks:
         app = demo(conn)
         session = load_session(conn)
         if session is not None:
-            app.sessions.end(session)
-            forget_session(conn)
-            event = app.events.build(
-                EventType.LOGOUT, user_id=session.user_id, session_id=session.handle, ip=session.last_ip
-            )
-            await app.events.send(event)
+            await end_session(conn, session)
         log.warning("session_terminated", decision_id=str(deny.decision_id), reasons=list(deny.reasons))
         response: Response
         if json:

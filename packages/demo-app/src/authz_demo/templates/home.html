@@ -3,6 +3,10 @@
 <div class="card">
   <h1>Welcome, {{ users[session.user_id].display_name if session.user_id in users else session.user_id }}</h1>
   <p class="muted">Session {{ session.handle }}, authenticated with {{ session.acr }}. Every link below is decided by the PDP when you open it.</p>
+  <form method="post" action="/mfa">
+    <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+    <button type="submit">Verify with MFA now</button>
+  </form>
 </div>
 <div class="card">
   <h2>Documents</h2>

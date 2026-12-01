@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Verify it is you{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Verify it is you</h1>
+  {% if pending.purpose == "step_up" %}
+    <p>This page needs a recent multi-factor authentication (within {{ pending.max_age }} seconds).</p>
+  {% endif %}
+  <p>We sent a 6-digit code to your phone. It is valid for 2 minutes.{% if lab %} In the lab, your phone is <a href="/lab/phone" target="_blank">here</a>.{% endif %}</p>
+  {% if wrong %}<p class="error">Wrong code.{% if spent %} That code is used up: request a new one.{% endif %}</p>{% endif %}
+  {% if expired %}<p class="error">The code expired. Request a new one.</p>{% endif %}
+  {% if too_many_codes %}<p class="error">Too many codes for this request. Open the page again later.</p>{% endif %}
+  <form method="post" action="/step-up/{{ pending.id }}">
+    <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+    <p><label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label></p>
+    <button type="submit">Verify</button>
+  </form>
+  <form method="post" action="/step-up/{{ pending.id }}/resend">
+    <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+    <button type="submit">Send a new code</button>
+  </form>
+</div>
+{% endblock %}

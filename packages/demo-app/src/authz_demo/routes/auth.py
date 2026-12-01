@@ -14,7 +14,7 @@ from authz_demo.sessions import Session, SessionLimitError
 from authz_demo.web import (
     clear_session_cookie,
     demo,
-    forget_session,
+    end_session,
     load_session,
     observed_device,
     observed_ip,
@@ -130,12 +130,7 @@ def build(pep: Pep) -> APIRouter:
         _form: SessionForm,
     ) -> Response:
         app = demo(request)
-        app.sessions.end(session)
-        forget_session(request)
-        event = app.events.build(
-            EventType.LOGOUT, user_id=session.user_id, session_id=session.handle, ip=session.last_ip
-        )
-        await app.events.send(event)
+        await end_session(request, session)
         response = RedirectResponse("/login", status_code=303)
         clear_session_cookie(response, app.settings.cookie_secure)
         return response

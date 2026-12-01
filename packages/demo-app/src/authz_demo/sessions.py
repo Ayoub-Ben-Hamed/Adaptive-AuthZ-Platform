@@ -28,6 +28,8 @@ class PendingStepUp:
     max_age: int
     return_path: str
     created_at: datetime
+    purpose: str = "step_up"  # or "login": an MFA the user asked for, reported as MFA_SUCCESS
+    codes_sent: int = 0
 
 
 @dataclass

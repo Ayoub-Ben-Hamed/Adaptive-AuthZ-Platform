@@ -1,7 +1,7 @@
 """The app container, per-request session loading, and response helpers shared by routes and PEP hooks."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from importlib.resources import files
 from typing import Any
@@ -14,6 +14,7 @@ from starlette.responses import JSONResponse, Response
 from authz_demo.client_context import DEVICE_COOKIE, Network, connection_ip, verify_device
 from authz_demo.content import Content
 from authz_demo.events import EventEmitter, EventType
+from authz_demo.mfa import Phones
 from authz_demo.sessions import SESSION_COOKIE, Session, SessionStore
 from authz_demo.settings import DemoSettings
 from authz_demo.users import PasswordCheck, User
@@ -36,6 +37,7 @@ class Demo:
     device_key: bytes
     proxies: tuple[Network, ...]
     content: Content
+    phones: Phones = field(default_factory=Phones)
     feed_interval: float = 30.0  # seconds between re-checks of an open websocket
 
 
@@ -69,6 +71,17 @@ def observed_ip(conn: HTTPConnection) -> str | None:
 def observed_device(conn: HTTPConnection) -> str | None:
     """The device id from the signed cookie, or None."""
     return verify_device(demo(conn).device_key, conn.cookies.get(DEVICE_COOKIE))
+
+
+async def end_session(conn: HTTPConnection, session: Session) -> None:
+    """Logout, ``TERMINATE_SESSION`` and MFA lockout: the token dies here, the PDP learns with LOGOUT."""
+    app = demo(conn)
+    app.sessions.end(session)
+    forget_session(conn)
+    event = app.events.build(
+        EventType.LOGOUT, user_id=session.user_id, session_id=session.handle, ip=session.last_ip
+    )
+    await app.events.send(event)
 
 
 async def record_completed_action(conn: HTTPConnection, session: Session, decision_id: UUID) -> None:
