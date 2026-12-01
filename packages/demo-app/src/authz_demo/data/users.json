@@ -1,0 +1,37 @@
+[
+  {
+    "id": "alice",
+    "display_name": "Alice Martin",
+    "mfa_enrolled": true
+  },
+  {
+    "id": "bob",
+    "display_name": "Bob Durand",
+    "mfa_enrolled": true
+  },
+  {
+    "id": "carol",
+    "display_name": "Carol Petit",
+    "mfa_enrolled": true
+  },
+  {
+    "id": "dave",
+    "display_name": "Dave Leroy",
+    "mfa_enrolled": true
+  },
+  {
+    "id": "erin",
+    "display_name": "Erin Weber",
+    "mfa_enrolled": true
+  },
+  {
+    "id": "frank",
+    "display_name": "Frank Morel",
+    "mfa_enrolled": true
+  },
+  {
+    "id": "grace",
+    "display_name": "Grace Lambert",
+    "mfa_enrolled": false
+  }
+]

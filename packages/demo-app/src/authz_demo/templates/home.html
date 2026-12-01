@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>Welcome, {{ users[session.user_id].display_name if session.user_id in users else session.user_id }}</h1>
+  <p class="muted">Session {{ session.handle }}. Every link below is decided by the PDP when you open it.</p>
+</div>
+{% block links %}{% endblock %}
+{% endblock %}

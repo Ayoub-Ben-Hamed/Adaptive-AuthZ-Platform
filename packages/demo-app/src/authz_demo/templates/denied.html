@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Access denied</h1>
+  {% if mfa_hint %}<p>This needs multi-factor authentication, which is not available for your account or channel. Ask the help desk to enroll MFA.</p>{% endif %}
+  <p class="muted">Decision <code>{{ decision_id }}</code>. Quote it to the help desk.</p>
+</div>
+{% endblock %}

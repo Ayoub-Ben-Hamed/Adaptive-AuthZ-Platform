@@ -86,6 +86,9 @@ class PepMiddleware:
         if self.pep.mode is Mode.DEPENDENCY:
             await self.app(scope, receive, send)
             return
+        # The router sets path_params later; setting them now lets the hooks build a return path. The
+        # router overwrites them with the same values for the route it runs.
+        scope["path_params"] = dict(resolved.path_params)
         conn = HTTPConnection(scope)
         result = await self.pep.evaluate(conn, resolved.rule, resolved.path_params)
         if isinstance(result, Enforced):

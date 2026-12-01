@@ -1,0 +1,23 @@
+[project]
+name = "authz-demo"
+version = "0.1.0"
+description = "Acme portal: a demo web app whose routes are enforced by the PDP through authz_pep."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "authz-pep",
+    "fastapi==0.165.0",
+    "uvicorn==0.54.0",
+    "pydantic-settings==2.16.3",
+    "structlog==26.1.0",
+    "jinja2==3.1.6",
+]
+
+[project.scripts]
+authz-demo = "authz_demo.cli:main"
+
+[tool.uv.sources]
+authz-pep = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"
