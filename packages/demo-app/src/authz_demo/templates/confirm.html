@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ title }}</h1>
+  <table>{% for name, value in details %}<tr><th>{{ name }}</th><td>{{ value }}</td></tr>{% endfor %}</table>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+    <p><button type="submit">{{ button }}</button> <a href="/">Cancel</a></p>
+  </form>
+  <p class="muted">Submitting asks the PDP again; a step-up done for this page still has to be fresh.</p>
+</div>
+{% endblock %}

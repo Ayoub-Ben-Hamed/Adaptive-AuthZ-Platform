@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Expense {{ expense.id }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Expense {{ expense.id }}</h1>
+  <table>
+    <tr><th>Owner</th><td>{{ expense.owner_id }}</td></tr>
+    <tr><th>Amount</th><td>{{ expense.amount }} EUR</td></tr>
+    <tr><th>Purpose</th><td>{{ expense.purpose }}</td></tr>
+    <tr><th>Status</th><td>{{ expense.status }}{% if expense.paid_by %} by {{ expense.paid_by }}{% endif %}</td></tr>
+  </table>
+  {% if expense.status == "SUBMITTED" %}<p><a href="/expenses/{{ expense.id }}/pay">Pay this expense</a></p>{% endif %}
+</div>
+{% endblock %}

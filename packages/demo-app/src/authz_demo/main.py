@@ -14,11 +14,13 @@ from fastapi import FastAPI, Request
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 
+from authz_demo.content import load_content
 from authz_demo.events import EventEmitter
 from authz_demo.forms import FormError
 from authz_demo.hooks import DemoHooks
 from authz_demo.logs import configure_logging
-from authz_demo.routes import auth, pages
+from authz_demo.origin_guard import OriginGuard
+from authz_demo.routes import auth, documents, expenses, hr, ops, pages
 from authz_demo.sessions import SessionStore
 from authz_demo.settings import DemoSettings
 from authz_demo.users import PasswordCheck, load_users
@@ -91,12 +93,14 @@ def create_app(
         passwords=PasswordCheck(settings.password.get_secret_value()),
         device_key=settings.device_key.get_secret_value().encode(),
         proxies=settings.proxy_networks(),
+        content=load_content(),
     )
     app.state.pep = pep
-    for module in (pages, auth):
+    for module in (pages, auth, documents, expenses, hr, ops):
         app.include_router(module.build(pep))
     app.mount("/static", StaticFiles(directory=str(files("authz_demo").joinpath("static"))), name="static")
     pep.public_mount("/static", "stylesheet only; nothing protected is ever placed there")
     app.add_exception_handler(FormError, _form_error)
     pep.install(app)
+    app.add_middleware(OriginGuard, public_origin=settings.public_origin)  # added last: outermost
     return app

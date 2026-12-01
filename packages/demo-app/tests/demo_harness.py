@@ -82,6 +82,12 @@ class FakePlatform:
         self.events.append(json.loads(request.content))
         return httpx.Response(self.event_status, json={"status": "applied"})
 
+    async def route(self, request: httpx.Request) -> httpx.Response:
+        """One transport for both APIs, as on the real PDP."""
+        if request.url.path == "/api/v1/events":
+            return await self.event_api(request)
+        return await self.pdp(request)
+
     def event_types(self) -> list[str]:
         return [e["type"] for e in self.events]
 
@@ -135,16 +141,10 @@ class Demo:
 async def running(mode: Mode = Mode.DEPENDENCY, **overrides: Any) -> AsyncIterator[Demo]:
     """Start the app (lifespan included, so the coverage check runs) with a fake platform."""
     platform, clock = FakePlatform(), Clock()
-
-    async def route(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/api/v1/events":
-            return await platform.event_api(request)
-        return await platform.pdp(request)
-
     app = create_app(
         settings(mode, **overrides),
-        pdp_transport=httpx.MockTransport(route),
-        event_transport=httpx.MockTransport(route),
+        pdp_transport=httpx.MockTransport(platform.route),
+        event_transport=httpx.MockTransport(platform.route),
         clock=clock,
     )
     async with (

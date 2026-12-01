@@ -86,7 +86,8 @@ class DemoHooks:
 
     async def refuse(self, conn: HTTPConnection, rule: Protect | SessionOnly, refusal: Refusal) -> Response:
         """One HTTP behavior per refusal; reason codes stay in logs, users see a decision id to quote."""
-        json = wants_json(conn)
+        # A websocket refusal ends in a close frame; only the side effects matter, so build no HTML.
+        json = wants_json(conn) or conn.scope["type"] == "websocket"
         match refusal:
             case Unauthenticated():
                 if json:
@@ -103,16 +104,16 @@ class DemoHooks:
                     return problem(
                         403, "ACCESS_DENIED", "Access denied", decision_id=str(refusal.decision_id)
                     )
-                assert isinstance(conn, Request)  # noqa: S101 (HTML refusals only happen on http scopes)
-                return page(conn, "denied.html", 403, decision_id=refusal.decision_id, mfa_hint=hint)
+                return page(
+                    as_request(conn), "denied.html", 403, decision_id=refusal.decision_id, mfa_hint=hint
+                )
             case Unavailable():
                 log.warning("authorization_unavailable", cause=refusal.cause, status=refusal.status)
                 retry = str(min(refusal.retry_after or 5, 60))
                 if json:
                     response: Response = problem(503, "AUTHORIZATION_UNAVAILABLE", "Try again shortly")
                 else:
-                    assert isinstance(conn, Request)  # noqa: S101
-                    response = page(conn, "unavailable.html", 503)
+                    response = page(as_request(conn), "unavailable.html", 503)
                 response.headers["Retry-After"] = retry
                 return response
             case InvalidResource():
@@ -168,6 +169,12 @@ class DemoHooks:
             response = RedirectResponse("/login?ended=1", status_code=303)
         clear_session_cookie(response, app.settings.cookie_secure)
         return response
+
+
+def as_request(conn: HTTPConnection) -> Request:
+    """Templates need a ``Request``; in middleware mode the PEP hands over a bare ``HTTPConnection``.
+    Rendering reads only the scope, never the body, so wrapping the scope is safe."""
+    return conn if isinstance(conn, Request) else Request(conn.scope)
 
 
 def return_path(conn: HTTPConnection, rule: Protect | SessionOnly) -> str:

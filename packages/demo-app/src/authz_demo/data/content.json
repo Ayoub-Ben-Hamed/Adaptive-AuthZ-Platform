@@ -1,0 +1,80 @@
+{
+  "documents": [
+    {
+      "id": "doc-handbook",
+      "title": "Employee handbook",
+      "body": "Demo content of Employee handbook. Nothing here is real."
+    },
+    {
+      "id": "fin-042",
+      "title": "Q3 budget review",
+      "body": "Demo content of Q3 budget review. Nothing here is real."
+    },
+    {
+      "id": "fin-900",
+      "title": "Acquisition plan (board only)",
+      "body": "Demo content of Acquisition plan (board only). Nothing here is real."
+    },
+    {
+      "id": "doc-legal-7",
+      "title": "Supplier dispute file",
+      "body": "Demo content of Supplier dispute file. Nothing here is real."
+    },
+    {
+      "id": "sales-210",
+      "title": "Sales pipeline",
+      "body": "Demo content of Sales pipeline. Nothing here is real."
+    },
+    {
+      "id": "hr-policy-12",
+      "title": "Remote work policy",
+      "body": "Demo content of Remote work policy. Nothing here is real."
+    }
+  ],
+  "expenses": [
+    {
+      "id": "exp-1001",
+      "owner_id": "alice",
+      "amount": "300.00",
+      "purpose": "Train tickets, client visit"
+    },
+    {
+      "id": "exp-1002",
+      "owner_id": "alice",
+      "amount": "7200.00",
+      "purpose": "Conference sponsorship"
+    },
+    {
+      "id": "exp-1003",
+      "owner_id": "bob",
+      "amount": "450.00",
+      "purpose": "Team dinner"
+    }
+  ],
+  "payroll_exports": [
+    {
+      "id": "payroll-2026-11",
+      "period": "2026-11",
+      "rows": [
+        [
+          "alice",
+          "3200.00"
+        ],
+        [
+          "bob",
+          "5100.00"
+        ],
+        [
+          "carol",
+          "4800.00"
+        ]
+      ]
+    }
+  ],
+  "ops_consoles": [
+    {
+      "id": "ops-console-prod",
+      "service": "payments-api"
+    }
+  ]
+}

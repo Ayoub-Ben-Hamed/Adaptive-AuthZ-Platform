@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Ops console{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Ops console: {{ console.service }}</h1>
+  <p>Restarts: {{ console.restarts }}</p>
+  <p><a href="/ops/console/restart">Restart service</a> | <a href="/ops/break-glass">Declare break-glass</a></p>
+  <h2>Live feed</h2>
+  <pre id="feed"></pre>
+</div>
+<script>
+  const feed = document.getElementById("feed");
+  const ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/ops/console/feed");
+  ws.onmessage = (e) => { feed.textContent += e.data + "
+"; };
+  ws.onclose = (e) => { feed.textContent += "closed (" + e.code + ")
+"; };
+</script>
+{% endblock %}

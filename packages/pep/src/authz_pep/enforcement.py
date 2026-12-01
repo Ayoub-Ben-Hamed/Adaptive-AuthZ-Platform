@@ -151,6 +151,15 @@ class Pep:
         return outcome
 
     @staticmethod
+    def declaration_of(dependency: params.Depends) -> Declaration:
+        """The declaration behind a dependency from ``protect``, ``public`` or ``session_only`` (a
+        websocket uses it to re-check the same rule later)."""
+        guard = dependency.dependency
+        if not isinstance(guard, Guard):
+            raise TypeError("not a PEP declaration")
+        return guard.declaration
+
+    @staticmethod
     def current(conn: HTTPConnection) -> Allow | None:
         """The ALLOW this request was granted (its ``decision_id`` goes into follow-up events)."""
         enforced = conn.scope.get(SCOPE_KEY)

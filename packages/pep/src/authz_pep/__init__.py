@@ -5,6 +5,7 @@ from authz_pep.context import PepContext
 from authz_pep.coverage import RouteCoverageError, check_route_coverage, coverage_problems
 from authz_pep.enforcement import (
     Decider,
+    Enforced,
     InvalidResource,
     Mode,
     Pep,
@@ -23,6 +24,7 @@ __all__ = [
     "ClientSettings",
     "Decider",
     "Deny",
+    "Enforced",
     "InvalidResource",
     "Mode",
     "Outcome",

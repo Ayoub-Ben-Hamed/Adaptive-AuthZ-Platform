@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ doc.title }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Edit {{ doc.title }}</h1>
+  <form method="post" action="/documents/{{ doc.id }}/edit">
+    <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+    <p><textarea name="body" rows="8" cols="70" maxlength="4000">{{ doc.body }}</textarea></p>
+    <button type="submit">Save</button>
+  </form>
+</div>
+{% endblock %}

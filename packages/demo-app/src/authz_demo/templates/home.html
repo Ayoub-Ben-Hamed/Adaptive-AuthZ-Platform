@@ -2,7 +2,28 @@
 {% block content %}
 <div class="card">
   <h1>Welcome, {{ users[session.user_id].display_name if session.user_id in users else session.user_id }}</h1>
-  <p class="muted">Session {{ session.handle }}. Every link below is decided by the PDP when you open it.</p>
+  <p class="muted">Session {{ session.handle }}, authenticated with {{ session.acr }}. Every link below is decided by the PDP when you open it.</p>
 </div>
-{% block links %}{% endblock %}
+<div class="card">
+  <h2>Documents</h2>
+  <ul>
+    <li><a href="/documents/doc-handbook">Employee handbook</a> (company, LOW)</li>
+    <li><a href="/documents/fin-042">Q3 budget review</a> (finance, MEDIUM)</li>
+    <li><a href="/documents/fin-900">Acquisition plan</a> (finance, HIGH)</li>
+    <li><a href="/documents/doc-legal-7">Supplier dispute file</a> (finance, MEDIUM, legal hold)</li>
+    <li><a href="/documents/sales-210">Sales pipeline</a> (sales, MEDIUM)</li>
+    <li><a href="/documents/hr-policy-12">Remote work policy</a> (HR, MEDIUM)</li>
+  </ul>
+  <h2>Expenses</h2>
+  <ul>
+    <li><a href="/expenses/exp-1001">exp-1001</a> alice, 300.00 EUR</li>
+    <li><a href="/expenses/exp-1002">exp-1002</a> alice, 7200.00 EUR</li>
+    <li><a href="/expenses/exp-1003">exp-1003</a> bob, 450.00 EUR</li>
+  </ul>
+  <h2>HR and operations</h2>
+  <ul>
+    <li><a href="/hr/payroll/payroll-2026-11">Payroll export 2026-11</a> (HIGH)</li>
+    <li><a href="/ops/console">Ops console</a> (HIGH)</li>
+  </ul>
+</div>
 {% endblock %}

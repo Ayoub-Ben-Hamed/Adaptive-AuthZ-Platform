@@ -5,13 +5,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from importlib.resources import files
 from typing import Any
+from uuid import UUID
 
 from fastapi.templating import Jinja2Templates
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import JSONResponse, Response
 
 from authz_demo.client_context import DEVICE_COOKIE, Network, connection_ip, verify_device
-from authz_demo.events import EventEmitter
+from authz_demo.content import Content
+from authz_demo.events import EventEmitter, EventType
 from authz_demo.sessions import SESSION_COOKIE, Session, SessionStore
 from authz_demo.settings import DemoSettings
 from authz_demo.users import PasswordCheck, User
@@ -33,6 +35,8 @@ class Demo:
     passwords: PasswordCheck
     device_key: bytes
     proxies: tuple[Network, ...]
+    content: Content
+    feed_interval: float = 30.0  # seconds between re-checks of an open websocket
 
 
 def demo(conn: HTTPConnection) -> Demo:
@@ -65,6 +69,21 @@ def observed_ip(conn: HTTPConnection) -> str | None:
 def observed_device(conn: HTTPConnection) -> str | None:
     """The device id from the signed cookie, or None."""
     return verify_device(demo(conn).device_key, conn.cookies.get(DEVICE_COOKIE))
+
+
+async def record_completed_action(conn: HTTPConnection, session: Session, decision_id: UUID) -> None:
+    """SENSITIVE_ACTION for an action that completed, with ``event_id = decision_id``. The PDP already
+    counted the decision under that id (R6), so its Lua marker applies this once; the event history gains
+    a row saying the action was carried out. Runs as a background task, after the response."""
+    app = demo(conn)
+    event = app.events.build(
+        EventType.SENSITIVE_ACTION,
+        user_id=session.user_id,
+        session_id=session.handle,
+        ip=session.last_ip,
+        event_id=decision_id,
+    )
+    await app.events.send(event)
 
 
 def wants_json(conn: HTTPConnection) -> bool:
