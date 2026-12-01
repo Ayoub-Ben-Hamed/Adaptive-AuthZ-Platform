@@ -27,7 +27,9 @@ PRODUCER = "integration-producer-key"
 
 
 @asynccontextmanager
-async def pdp(engine: AsyncEngine, redis_url: str) -> AsyncIterator[httpx.AsyncClient]:
+async def pdp(
+    engine: AsyncEngine, redis_url: str, deadline_ms: int = 2000
+) -> AsyncIterator[httpx.AsyncClient]:
     settings = Settings(
         env=Env.TEST,
         database_url=engine.url.render_as_string(hide_password=False),  # type: ignore[arg-type]
@@ -35,7 +37,7 @@ async def pdp(engine: AsyncEngine, redis_url: str) -> AsyncIterator[httpx.AsyncC
         pep_api_keys=f"demo-app:{PEP}",  # type: ignore[arg-type]
         event_producer_api_key=PRODUCER,  # type: ignore[arg-type]
         store_timeout_seconds=0.5,
-        decision_deadline_ms=2000,
+        decision_deadline_ms=deadline_ms,
     )
     app = create_app(settings, engine=engine, clock=lambda: NOW)
     async with app.router.lifespan_context(app):
@@ -161,7 +163,8 @@ async def test_cache_hit_on_real_redis(fresh_engine: AsyncEngine, redis_url: str
 
 async def test_redis_down_on_the_real_app(fresh_engine: AsyncEngine) -> None:
     await load_seed(fresh_engine, PDP_DIR / "seed")
-    async with pdp(fresh_engine, "redis://127.0.0.1:1/0") as client:
+    # The production deadline (250 ms): Redis must fail fast enough for the degraded mode to answer.
+    async with pdp(fresh_engine, "redis://127.0.0.1:1/0", deadline_ms=250) as client:
         medium = await ask(client, body("alice", "document", "fin-042", "read"))
         high = await ask(
             client,

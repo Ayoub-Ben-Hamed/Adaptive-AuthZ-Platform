@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     seed_dir: Path = Path(__file__).resolve().parents[2] / "seed"
     db_pool_size: int = Field(default=10, gt=0)
     store_timeout_seconds: float = Field(default=2.0, gt=0)
+    redis_timeout_seconds: float = Field(default=0.05, gt=0, le=5)
     admin_user: str | None = None
     admin_password: SecretStr | None = None
     policy_reload_seconds: float = Field(default=5.0, gt=0)

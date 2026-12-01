@@ -14,6 +14,8 @@ from alembic.script import ScriptDirectory
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 from redis.asyncio import Redis
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -149,10 +151,13 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db = engine or create_engine(settings)
+        # Redis is on every decision: it must fail fast, well inside the decision deadline, so an outage
+        # reaches the RISK_UNAVAILABLE degraded mode instead of DECISION_TIMEOUT. No client-side retries.
         redis = Redis.from_url(
             settings.redis_url.get_secret_value(),
-            socket_timeout=settings.store_timeout_seconds,
-            socket_connect_timeout=settings.store_timeout_seconds,
+            socket_timeout=settings.redis_timeout_seconds,
+            socket_connect_timeout=settings.redis_timeout_seconds,
+            retry=Retry(NoBackoff(), retries=0),
         )
         runtime: PolicyRuntime = app.state.policy_runtime
         service = _wire(app, settings, db, redis)
