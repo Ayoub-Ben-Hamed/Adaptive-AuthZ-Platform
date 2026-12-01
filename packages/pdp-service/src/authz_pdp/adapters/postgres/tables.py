@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 
 from authz_core.model import (
     AuthEventType,
+    Effect,
     EmploymentStatus,
     EmploymentType,
     ResourceType,
@@ -171,3 +172,29 @@ policy_state = Table(
     Column("activated_by", Text, nullable=False),
     CheckConstraint("id = 1", name="single_row"),
 )
+
+decision_audit = Table(
+    "decision_audit",
+    metadata,
+    Column("decision_id", UUID(as_uuid=True), primary_key=True),
+    Column("decided_at", DateTime(timezone=True), nullable=False),
+    Column("pep_id", Text, nullable=False),
+    Column("subject_id", Text, nullable=False),
+    Column("session_id", Text, nullable=False),
+    Column("resource_type", Text, nullable=False),
+    Column("resource_id", Text, nullable=False),
+    Column("action", Text, nullable=False),
+    Column("decision", Text, nullable=False),
+    Column("reasons", ARRAY(Text), nullable=False),
+    Column("risk_score", Integer),
+    Column("risk_level", Text),
+    Column("release_no", Integer),
+    Column("cache_hit", Boolean, nullable=False),
+    Column("latency_ms", Numeric(8, 2), nullable=False),
+    Column("detail", JSONB, nullable=False),
+    CheckConstraint(_one_of("decision", Effect), name="decision"),
+    Index("ix_decision_audit_decided_at", "decided_at"),
+    Index("ix_decision_audit_subject_id_decided_at", "subject_id", "decided_at"),
+    Index("ix_decision_audit_decision_decided_at", "decision", "decided_at"),
+)
+"""Minimal audit (Module 4): one row per decision. Module 6 adds monthly partitions and append-only grants."""
