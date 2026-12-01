@@ -134,4 +134,7 @@ def main() -> None:
         return
     from authz_pdp.main import create_app  # noqa: PLC0415
 
-    uvicorn.run(create_app(settings), host=args.host, port=args.port, log_config=None)
+    # proxy_headers=False: uvicorn otherwise rewrites the client address from X-Forwarded-For sent by
+    # 127.0.0.1 and ::1. The PDP does not use the client address today; a default that lets any local
+    # process choose it is still a trap (Module 5, deviation 7).
+    uvicorn.run(create_app(settings), host=args.host, port=args.port, log_config=None, proxy_headers=False)
