@@ -43,6 +43,7 @@ class Cause(StrEnum):
     REJECTED = "rejected"  # 401 or 403: this PEP's key is wrong or revoked
     HTTP_STATUS = "http_status"
     MALFORMED = "malformed"
+    NOT_ENFORCED = "not_enforced"  # middleware mode, but no decision reached the route: misconfiguration
 
 
 @dataclass(frozen=True, slots=True)

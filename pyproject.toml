@@ -31,7 +31,7 @@ ignore = ["PLR2004", "PLR0913", "PLR0911"]  # PLR0911: match statements dispatch
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/authz-core/src", "packages/pdp-service/src", "packages/pep/src"]
+mypy_path = ["packages/authz-core/src", "packages/pdp-service/src", "packages/pep/src", "packages/pep/tests/unit"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
