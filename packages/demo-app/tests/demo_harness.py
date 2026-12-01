@@ -1,5 +1,6 @@
 """The demo app against a fake platform (PDP and event API on httpx.MockTransport) with a settable clock."""
 
+import asyncio
 import json
 import re
 import uuid
@@ -69,12 +70,22 @@ class FakePlatform:
     events: list[dict[str, Any]] = field(default_factory=list)
     event_status: int = 202
     default: httpx.Response | None = None
+    pdp_delay: float = 0.0
+    pdp_down: bool = False
+    decision_ids: list[str] = field(default_factory=list)
 
     async def pdp(self, request: httpx.Request) -> httpx.Response:
+        if self.pdp_down:
+            raise httpx.ConnectError("connection refused", request=request)
         body = json.loads(request.content)
         self.authorize.append(body)
+        if self.pdp_delay:
+            await asyncio.sleep(self.pdp_delay)
         answer = self.answers.get(body["resource"]["id"], self.default or decision())
-        return answer(body) if callable(answer) else answer
+        response = answer(body) if callable(answer) else answer
+        if response.headers.get("content-type") == "application/json":
+            self.decision_ids.append(str(json.loads(response.content).get("decision_id")))
+        return response
 
     async def event_api(self, request: httpx.Request) -> httpx.Response:
         if self.event_status >= 400:
