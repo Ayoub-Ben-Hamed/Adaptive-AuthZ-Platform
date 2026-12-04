@@ -147,6 +147,7 @@ class AuditWriter:
         self._urgent: deque[Submission] = deque()
         self._stuck: list[tuple[Submission, Row]] = []
         self._head = Head()
+        self._in_flight = 0
         self._wake = asyncio.Event()
         self._idle = asyncio.Event()
         self._idle.set()
@@ -161,7 +162,7 @@ class AuditWriter:
     @property
     def pending(self) -> int:
         """Records in memory: queued, waiting, or in a batch not yet confirmed."""
-        return len(self._normal) + len(self._urgent) + len(self._stuck)
+        return len(self._normal) + len(self._urgent) + len(self._stuck) + self._in_flight
 
     def fill(self) -> float:
         """Share of the queue in use (readiness reports DEGRADED above 0.8)."""
@@ -258,9 +259,11 @@ class AuditWriter:
             batch, kept, head = self._next_batch()
             if not batch:
                 continue
+            self._in_flight = len(batch)
             try:
                 await self._sink.write([row for _, row in batch], self._info)
             except Exception as exc:  # store errors and bugs alike: queued rows stay, waiters learn it
+                self._in_flight = 0
                 self.stats.failed_batches += 1
                 self.stats.last_error = type(exc).__name__
                 self._stuck = batch[:kept]
@@ -272,6 +275,7 @@ class AuditWriter:
                     await asyncio.wait_for(self._urgent_arrived.wait(), delay)
                 delay = min(delay * 2, self._backoff[1])
                 continue
+            self._in_flight = 0
             delay = self._backoff[0]
             self._info = None
             self._stuck = []
@@ -280,6 +284,10 @@ class AuditWriter:
             self.stats.last_error = None
             for sub, _ in batch:
                 self._finish(sub)
+
+    async def drained(self) -> None:
+        """Wait until nothing is queued or being written (tests, shutdown)."""
+        await self._idle.wait()
 
     async def stop(self, task: asyncio.Task[None], drain_seconds: float = 5.0) -> None:
         """Shutdown: let the task write what is in memory, then cancel it. Anything left is counted and

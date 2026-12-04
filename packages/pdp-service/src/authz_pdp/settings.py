@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = Field(default=1200, gt=0)
     decision_deadline_ms: int = Field(default=250, gt=0, le=5000)
     audit_queue_size: int = Field(default=1000, gt=0)
+    audit_partitions_ahead: int = Field(default=3, ge=0, le=24)
+    audit_retention_months: int = Field(default=13, ge=1, le=120)
 
     @model_validator(mode="after")
     def _risk_thresholds_ascend(self) -> Self:

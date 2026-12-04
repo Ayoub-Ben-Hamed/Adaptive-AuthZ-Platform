@@ -181,3 +181,57 @@ async def test_s_6_14_a_month_without_partition_lands_in_default(runtime: AsyncE
 async def test_db_user_refuses_the_owner_as_runtime_user(migrated: str) -> None:
     with pytest.raises(RoleError, match="names the owner"):
         await ensure_runtime_login(migrated, migrated)
+
+
+async def test_s_6_15_retention_drops_old_months_and_verify_continues_from_the_anchor(
+    fresh_engine: AsyncEngine, runtime: AsyncEngine
+) -> None:
+    from authz_pdp.audit.partitions import retention  # noqa: PLC0415
+    from authz_pdp.audit.verify import verify  # noqa: PLC0415
+
+    async with fresh_engine.begin() as conn:  # the owner makes two old months (as if written long ago)
+        for parent in ("decision_audit", "decision_audit_detail"):
+            for month, nxt in (("2025-01", "2025-02"), ("2025-02", "2025-03")):
+                name = f"{parent}_y{month[:4]}m{month[5:]}"
+                await conn.execute(
+                    text(
+                        f"CREATE TABLE {name} PARTITION OF {parent} "
+                        f"FOR VALUES FROM ('{month}-01 00:00:00+00') TO ('{nxt}-01 00:00:00+00')"
+                    )
+                )
+    old = [record(datetime(2025, 1, 10, tzinfo=UTC)), record(datetime(2025, 2, 10, tzinfo=UTC))]
+    await write(runtime, *old, record(datetime.now(UTC)), record(datetime.now(UTC)))
+    listed = await retention(fresh_engine, today=datetime.now(UTC), keep_months=13, apply=False)
+    assert [d.partition for d in listed] == ["decision_audit_y2025m01", "decision_audit_y2025m02"]
+    dropped = await retention(fresh_engine, today=datetime.now(UTC), keep_months=13, apply=True)
+    assert [(d.rows, d.anchors) for d in dropped] == [(1, 1), (1, 1)]
+    report = await verify(runtime)
+    (writer,) = report.writers
+    assert (report.ok, writer.first_seq, writer.last_seq) == (True, 3, 4)
+
+
+async def test_s_6_09_a_writer_that_never_stopped_is_reported(runtime: AsyncEngine) -> None:
+    from authz_pdp.audit.verify import verify  # noqa: PLC0415
+
+    writer = AuditWriter(PostgresAuditSink(runtime), clock=lambda: datetime.now(UTC))
+    task = asyncio.create_task(writer.run())
+    writer.submit(record(datetime.now(UTC)), wait=False)
+    await asyncio.sleep(0)
+    await writer.drained()
+    task.cancel()  # the process dies: no clean stop, whatever was queued after this is gone
+    report = await verify(runtime)
+    (w,) = report.writers
+    assert (w.stopped_cleanly, report.ok) == (False, False)
+
+
+async def test_s_6_10_an_edit_with_triggers_disabled_is_detected(
+    fresh_engine: AsyncEngine, runtime: AsyncEngine
+) -> None:
+    from authz_pdp.audit.verify import verify  # noqa: PLC0415
+
+    await write(runtime, record(datetime.now(UTC)), record(datetime.now(UTC)))
+    async with fresh_engine.begin() as conn:  # a superuser bypasses the triggers
+        await conn.execute(text("SET LOCAL session_replication_role = replica"))
+        await conn.execute(text("UPDATE decision_audit SET decision = 'ALLOW' WHERE seq = 1"))
+    report = await verify(runtime)
+    assert report.writers[0].broken == [(1, "record_hash does not match the content")]

@@ -38,6 +38,7 @@ async def test_app_starts_seeds_and_is_ready(migrated: str, redis_url: str, app_
                 "schema": "UP",
                 "redis": "UP",
                 "policies": "UP",
+                "audit": "UP",
             }
             assert (await client.get("/health/live")).json() == {"status": "UP"}
 

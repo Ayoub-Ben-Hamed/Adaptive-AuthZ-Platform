@@ -1,4 +1,5 @@
-"""Liveness and readiness. Readiness checks Postgres, Redis and that the schema is at the Alembic head."""
+"""Liveness and readiness. Readiness checks Postgres, Redis, that the schema is at the Alembic head, the
+policies, and the audit writer (DEGRADED: still serving, but its queue is filling up)."""
 
 import asyncio
 from typing import Annotated, Literal, Protocol
@@ -10,17 +11,21 @@ from pydantic import BaseModel
 router = APIRouter(prefix="/health", tags=["health"])
 
 
-class Probe(Protocol):
-    """One dependency check; raises or returns False when not ready."""
+Status = Literal["UP", "DEGRADED", "DOWN"]
 
-    async def __call__(self) -> bool: ...
+
+class Probe(Protocol):
+    """One dependency check; raises or returns False when not ready, ``"DEGRADED"`` when serving with a
+    reduced guarantee."""
+
+    async def __call__(self) -> bool | Literal["DEGRADED"]: ...
 
 
 class Readiness(BaseModel):
-    """Readiness report with one entry per component."""
+    """Readiness report with one entry per component. DEGRADED components keep the instance ready."""
 
     status: Literal["UP", "DOWN"]
-    components: dict[str, Literal["UP", "DOWN"]]
+    components: dict[str, Status]
 
 
 def get_probes(request: Request) -> dict[str, Probe]:
@@ -40,14 +45,17 @@ async def ready(request: Request, probes: Annotated[dict[str, Probe], Depends(ge
     """UP only if every component answers within the store timeout."""
     timeout: float = request.app.state.settings.store_timeout_seconds
 
-    async def check(probe: Probe) -> Literal["UP", "DOWN"]:
+    async def check(probe: Probe) -> Status:
         try:
-            return "UP" if await asyncio.wait_for(probe(), timeout) else "DOWN"
+            result = await asyncio.wait_for(probe(), timeout)
         except Exception:
             return "DOWN"
+        if result == "DEGRADED":
+            return "DEGRADED"
+        return "UP" if result else "DOWN"
 
     names = list(probes)
     results = await asyncio.gather(*(check(probes[n]) for n in names))
     components = dict(zip(names, results, strict=True))
-    report = Readiness(status="UP" if all(r == "UP" for r in results) else "DOWN", components=components)
+    report = Readiness(status="DOWN" if "DOWN" in results else "UP", components=components)
     return JSONResponse(report.model_dump(), status_code=200 if report.status == "UP" else 503)

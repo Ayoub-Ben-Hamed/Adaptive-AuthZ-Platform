@@ -1,4 +1,5 @@
-"""Command line: ``authz-pdp serve | seed | db-user | openapi | policy-schema | fixtures | simulate``."""
+"""Command line: ``authz-pdp serve | seed | db-user | audit | openapi | policy-schema | fixtures |
+simulate``."""
 
 import argparse
 import asyncio
@@ -36,6 +37,50 @@ async def _seed(settings: Settings) -> None:
         ) from exc
     finally:
         await redis.aclose()
+
+
+async def _audit_verify(settings: Settings) -> bool:
+    from authz_pdp.audit.verify import verify  # noqa: PLC0415
+
+    engine = create_engine(settings)
+    try:
+        report = await verify(engine)
+    finally:
+        await engine.dispose()
+    for w in report.writers:
+        clean = {True: "stopped cleanly", False: "NO CLEAN STOP: queued records may be lost", None: "running"}
+        print(
+            f"writer {w.writer_id}: {w.rows} rows, seq {w.first_seq}..{w.last_seq}, "
+            f"{clean[w.stopped_cleanly]}, {'OK' if w.ok else 'FAILED'}"
+        )
+        for start, end in w.gaps:
+            print(f"  gap: seq {start}..{end} missing ({end - start + 1} records)")
+        for seq, what in w.broken:
+            print(f"  broken at seq {seq}: {what}")
+        if w.tail_lost:
+            print(f"  {w.tail_lost} records counted at the clean stop are missing")
+    print("audit chain OK" if report.ok else "audit chain FAILED")
+    return report.ok
+
+
+async def _audit_retention(settings: Settings, keep_months: int, apply: bool) -> None:
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    from authz_pdp.audit.partitions import retention  # noqa: PLC0415
+
+    engine = create_engine(settings, owner=True)
+    try:
+        dropped = await retention(engine, today=datetime.now(UTC), keep_months=keep_months, apply=apply)
+    finally:
+        await engine.dispose()
+    if not dropped:
+        print(f"nothing older than {keep_months} months")
+    for d in dropped:
+        print(
+            f"dropped {d.partition}: {d.rows} rows, {d.anchors} anchors"
+            if apply
+            else f"would drop {d.partition}"
+        )
 
 
 def export_openapi(target: Path) -> None:
@@ -89,8 +134,7 @@ def simulate(ids: list[str], seed_dir: Path) -> bool:
     return passed
 
 
-def main() -> None:
-    """Entry point of the ``authz-pdp`` script."""
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="authz-pdp")
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="run the PDP with uvicorn")
@@ -100,6 +144,16 @@ def main() -> None:
     commands.add_parser(
         "db-user", help="create the runtime login of AUTHZ_DATABASE_URL in role authz_runtime (as the owner)"
     )
+    audit = commands.add_parser("audit", help="audit log maintenance")
+    audit_commands = audit.add_subparsers(dest="audit_command", required=True)
+    audit_commands.add_parser(
+        "verify", help="walk every writer's hash chain; exit 1 on a gap or a broken link"
+    )
+    keep = audit_commands.add_parser("retention", help="drop months older than the retention (as the owner)")
+    keep.add_argument(
+        "--keep-months", type=int, default=None, help="default AUTHZ_AUDIT_RETENTION_MONTHS (13)"
+    )
+    keep.add_argument("--apply", action="store_true", help="drop; without it, only list")
     export = commands.add_parser("openapi", help="write the OpenAPI document")
     export.add_argument("--out", type=Path, default=Path("docs/api/openapi.json"))
     schema = commands.add_parser("policy-schema", help="write the JSON Schema of the policy language")
@@ -111,7 +165,24 @@ def main() -> None:
     sim = commands.add_parser("simulate", help="replay scenarios on virtual time and print the trajectories")
     sim.add_argument("scenario", nargs="*", help="scenario ids (default: all)")
     sim.add_argument("--seed-dir", type=Path, default=Settings.model_fields["seed_dir"].default)
-    args = parser.parse_args()
+    return parser
+
+
+def _db_user(settings: Settings) -> None:
+    from authz_pdp.adapters.postgres.roles import RoleError, ensure_runtime_login  # noqa: PLC0415
+
+    runtime_url = settings.database_url.get_secret_value()
+    try:
+        user = asyncio.run(ensure_runtime_login(settings.owner_url(), runtime_url))
+    except RoleError as exc:
+        print(f"db-user failed: {exc}", file=sys.stderr)
+        sys.exit(1)
+    print(f"runtime login {user} is a member of authz_runtime")
+
+
+def main() -> None:
+    """Entry point of the ``authz-pdp`` script."""
+    args = _parser().parse_args()
 
     if args.command == "openapi":
         export_openapi(args.out)
@@ -135,17 +206,14 @@ def main() -> None:
             print(f"seed failed: {exc}", file=sys.stderr)
             sys.exit(1)
         return
+    if args.command == "audit":
+        if args.audit_command == "verify":
+            sys.exit(0 if asyncio.run(_audit_verify(settings)) else 1)
+        months = args.keep_months or settings.audit_retention_months
+        asyncio.run(_audit_retention(settings, months, args.apply))
+        return
     if args.command == "db-user":
-        from authz_pdp.adapters.postgres.roles import RoleError, ensure_runtime_login  # noqa: PLC0415
-
-        try:
-            user = asyncio.run(
-                ensure_runtime_login(settings.owner_url(), settings.database_url.get_secret_value())
-            )
-        except RoleError as exc:
-            print(f"db-user failed: {exc}", file=sys.stderr)
-            sys.exit(1)
-        print(f"runtime login {user} is a member of authz_runtime")
+        _db_user(settings)
         return
     from authz_pdp.main import create_app  # noqa: PLC0415
 

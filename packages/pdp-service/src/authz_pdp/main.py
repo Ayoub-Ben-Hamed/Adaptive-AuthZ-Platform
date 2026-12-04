@@ -41,6 +41,7 @@ from authz_pdp.application.event_ingestion import EventIngestion
 from authz_pdp.application.policy_runtime import PolicyRuntime
 from authz_pdp.application.policy_service import PolicyService
 from authz_pdp.application.risk_service import RiskService
+from authz_pdp.audit.partitions import maintain
 from authz_pdp.logs import configure_logging
 from authz_pdp.security.pep import parse_pep_keys
 from authz_pdp.seed.loader import load_seed, read_seed
@@ -50,13 +51,16 @@ from authz_pdp.simulator.scenarios import Scenario, load_scenarios
 log = structlog.get_logger(__name__)
 
 
+AUDIT_DEGRADED_FILL = 0.8
+
+
 def alembic_head(alembic_ini: Path) -> str | None:
     """The newest migration revision shipped with the code."""
     return ScriptDirectory.from_config(Config(str(alembic_ini))).get_current_head()
 
 
 def _probes(
-    engine: AsyncEngine, redis: Redis, runtime: PolicyRuntime, alembic_ini: Path
+    engine: AsyncEngine, redis: Redis, runtime: PolicyRuntime, alembic_ini: Path, audit: AuditWriter
 ) -> dict[str, Callable[[], Any]]:
     head = alembic_head(alembic_ini)
 
@@ -79,7 +83,20 @@ def _probes(
         # DOWN only until a release was loaded once; a later reload failure keeps the old release (UP).
         return runtime.release is not None
 
-    return {"postgres": postgres, "schema": schema, "redis": redis_ping, "policies": policies}
+    async def audit_queue() -> bool | str:
+        # DEGRADED above 80 % of the queue: decisions still answer, but the next ones may have to wait for
+        # their write or be denied (plan A4). The last batch failing is visible here before that.
+        if audit.fill() > AUDIT_DEGRADED_FILL or audit.stats.last_error is not None:
+            return "DEGRADED"
+        return True
+
+    return {
+        "postgres": postgres,
+        "schema": schema,
+        "redis": redis_ping,
+        "policies": policies,
+        "audit": audit_queue,
+    }
 
 
 def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> PolicyService:
@@ -101,13 +118,13 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
     app.state.risk_service = risk_service
     app.state.event_history = PostgresEventHistory(db)
     app.state.event_ingestion = EventIngestion(app.state.event_history, risk_service)
-    app.state.probes = _probes(db, redis, runtime, settings.alembic_ini)
     caches = Caches(RedisKv(redis))
     app.state.caches = caches
     app.state.rate_limiter = RateLimiter(RedisKv(redis), settings.rate_limit_per_minute)
     app.state.audit = AuditWriter(
         PostgresAuditSink(db), clock=app.state.clock, queue_size=settings.audit_queue_size
     )
+    app.state.probes = _probes(db, redis, runtime, settings.alembic_ini, app.state.audit)
     if app.state.decision_service is None:
         app.state.decision_service = PdpDecisionService(
             subjects=subjects,
@@ -138,6 +155,16 @@ def _init_state(
     app.state.ip_table = load_ip_table(settings.seed_dir / "ip-intel.json")
     app.state.seed_data = read_seed(settings.seed_dir)
     app.state.scenarios = load_scenarios(settings.seed_dir / "scenarios")
+
+
+def _warn_closed_apis(app: FastAPI, settings: Settings) -> None:
+    """An API without its credentials refuses everyone; say so once at startup."""
+    if not app.state.pep_keys:
+        log.warning("decision_api_closed", reason="AUTHZ_PEP_API_KEYS not set: every PEP gets 401")
+    if settings.event_producer_api_key is None:
+        log.warning("event_api_disabled", reason="AUTHZ_EVENT_PRODUCER_API_KEY not set")
+    if settings.admin_password is None:
+        log.warning("admin_api_disabled", reason="AUTHZ_ADMIN_USER or AUTHZ_ADMIN_PASSWORD not set")
 
 
 def create_app(
@@ -176,19 +203,16 @@ def create_app(
         reloader = asyncio.create_task(runtime.run(service, settings.policy_reload_seconds))
         audit: AuditWriter = app.state.audit
         audit_task = asyncio.create_task(audit.run())
-        if not app.state.pep_keys:
-            log.warning("decision_api_closed", reason="AUTHZ_PEP_API_KEYS not set: every PEP gets 401")
-        if settings.event_producer_api_key is None:
-            log.warning("event_api_disabled", reason="AUTHZ_EVENT_PRODUCER_API_KEY not set")
-        if settings.admin_password is None:
-            log.warning("admin_api_disabled", reason="AUTHZ_ADMIN_USER or AUTHZ_ADMIN_PASSWORD not set")
+        partitions = asyncio.create_task(maintain(db, months_ahead=settings.audit_partitions_ahead))
+        _warn_closed_apis(app, settings)
         log.info("pdp_started", env=settings.env.value)
         try:
             yield
         finally:
-            reloader.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await reloader
+            for task in (reloader, partitions):
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
             await audit.stop(audit_task)
             await redis.aclose()
             if engine is None:

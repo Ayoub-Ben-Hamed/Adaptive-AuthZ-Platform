@@ -1494,12 +1494,13 @@
         "type": "object"
       },
       "Readiness": {
-        "description": "Readiness report with one entry per component.",
+        "description": "Readiness report with one entry per component. DEGRADED components keep the instance ready.",
         "properties": {
           "components": {
             "additionalProperties": {
               "enum": [
                 "UP",
+                "DEGRADED",
                 "DOWN"
               ],
               "type": "string"
