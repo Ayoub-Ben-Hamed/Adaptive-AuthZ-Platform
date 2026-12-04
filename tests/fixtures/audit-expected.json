@@ -1,0 +1,143 @@
+{
+  "description": "Answers of Q1 to Q14 on audit-dataset.json, computed by hand (arithmetic in each 'why'). Window [2026-11-02T00:00Z, 2026-11-03T00:00Z); the G14 rows sit just outside it.",
+  "window": {"start": "2026-11-02T00:00:00Z", "end": "2026-11-03T00:00:00Z"},
+  "decisions_over_time": {
+    "params": {"bucket_seconds": 21600},
+    "why": "00-06: ALLOW G1 6 + G2 4 + G4 + G6 + G7c + G10 = 14, STEP_UP G3 + G5 2 + G7a + G7b = 5. 06-12: DENY G11 3 + G12 2 = 5, ALLOW G13 2. 12-18: nothing (a zero row, not a missing one). 18-24: DENY G8a + G8b 8 + G9 4 = 13.",
+    "rows": [
+      {"bucket": "2026-11-02T00:00:00Z", "allow": 14, "step_up": 5, "deny": 0},
+      {"bucket": "2026-11-02T06:00:00Z", "allow": 2, "step_up": 0, "deny": 5},
+      {"bucket": "2026-11-02T12:00:00Z", "allow": 0, "step_up": 0, "deny": 0},
+      {"bucket": "2026-11-02T18:00:00Z", "allow": 0, "step_up": 0, "deny": 13}
+    ]
+  },
+  "decisions_over_time_ops_app": {
+    "params": {"bucket_seconds": 21600, "pep_id": "ops-app"},
+    "why": "Only G13 (2 ALLOW at 08:00 and 08:30).",
+    "rows": [
+      {"bucket": "2026-11-02T00:00:00Z", "allow": 0, "step_up": 0, "deny": 0},
+      {"bucket": "2026-11-02T06:00:00Z", "allow": 2, "step_up": 0, "deny": 0},
+      {"bucket": "2026-11-02T12:00:00Z", "allow": 0, "step_up": 0, "deny": 0},
+      {"bucket": "2026-11-02T18:00:00Z", "allow": 0, "step_up": 0, "deny": 0}
+    ]
+  },
+  "deny_rate_per_policy": {
+    "why": "P2 applies in G3, G4, G8a, G8b 8, G12 2 = 13, denied G8 9 + G12 2 = 11 (11/13 = 0.84615), denied by its policy result with P2 matched: 0 (G12 is a risk denial, policy result PERMIT). G6 applies in G1 6, G3, G4, G8 9, G12 2, G13 2 = 21, denied 11 (0.52381), denied by it: G8 9. P1: G1 6 + G13 2 = 8 (G2 cache hits carry no trace). G4, P6: G5 2 + G6 = 3. P7: G7 3. B1: G10. Ties in rate by applied, then name.",
+    "rows": [
+      {"policy": "P2", "applied": 13, "denied": 11, "denied_by_it": 0, "deny_rate": 0.8462},
+      {"policy": "G6", "applied": 21, "denied": 11, "denied_by_it": 9, "deny_rate": 0.5238},
+      {"policy": "P1", "applied": 8, "denied": 0, "denied_by_it": 0, "deny_rate": 0.0},
+      {"policy": "G4", "applied": 3, "denied": 0, "denied_by_it": 0, "deny_rate": 0.0},
+      {"policy": "P6", "applied": 3, "denied": 0, "denied_by_it": 0, "deny_rate": 0.0},
+      {"policy": "P7", "applied": 3, "denied": 0, "denied_by_it": 0, "deny_rate": 0.0},
+      {"policy": "B1", "applied": 1, "denied": 0, "denied_by_it": 0, "deny_rate": 0.0}
+    ]
+  },
+  "top_denied_users": {
+    "why": "mallory G8 9 of 9 (G14b is outside). erin G9 4 of 5 (G10). alice G11 3 of 13 (G1 6 + G2 4 + G11 3; G14a outside) = 0.23077. bob G12 2 of 7 (G3, G4, G5 2, G6, G12 2) = 0.28571. carol has no denial (HAVING).",
+    "rows": [
+      {"subject_id": "mallory", "denies": 9, "decisions": 9, "deny_share": 1.0},
+      {"subject_id": "erin", "denies": 4, "decisions": 5, "deny_share": 0.8},
+      {"subject_id": "alice", "denies": 3, "decisions": 13, "deny_share": 0.2308},
+      {"subject_id": "bob", "denies": 2, "decisions": 7, "deny_share": 0.2857}
+    ]
+  },
+  "top_denied_users_documents": {
+    "params": {"resource_type": "document"},
+    "why": "Documents only: mallory 9 of 9, alice 3 of 13, bob G12 2 of G3 + G4 + G12 2 = 4. erin has no document decision.",
+    "rows": [
+      {"subject_id": "mallory", "denies": 9, "decisions": 9, "deny_share": 1.0},
+      {"subject_id": "alice", "denies": 3, "decisions": 13, "deny_share": 0.2308},
+      {"subject_id": "bob", "denies": 2, "decisions": 4, "deny_share": 0.5}
+    ]
+  },
+  "step_up_success": {
+    "why": "Episodes: G3 (ALLOW G4 after 180 s), G5 two STEP_UP 2 min apart (ALLOW G6 240 s after the first), G7a (no ALLOW within 10 min of 04:00), G7b (ALLOW G7c after 300 s). 3 of 4, median of 180, 240, 300 is 240. Per type: document 1/1, expense 1/1, payroll_export 1/2.",
+    "rows": [
+      {"resource_type": null, "episodes": 4, "succeeded": 3, "success_rate": 0.75, "median_seconds": 240.0},
+      {"resource_type": "document", "episodes": 1, "succeeded": 1, "success_rate": 1.0, "median_seconds": 180.0},
+      {"resource_type": "expense", "episodes": 1, "succeeded": 1, "success_rate": 1.0, "median_seconds": 240.0},
+      {"resource_type": "payroll_export", "episodes": 2, "succeeded": 1, "success_rate": 0.5, "median_seconds": 300.0}
+    ]
+  },
+  "risk_per_resource": {
+    "why": "fin-900: G3 10 + G4 10 + G8 9 x 40 = 380 over 11 scored = 34.545, G12 2 unscored. exp-1002: 3 x 10. fin-042: G1 6 x 0 + G2 4 x 0 + G13 2 x 30 = 60 over 12 = 5, G11 3 unscored. Zero means ordered by decisions: ops-console-prod 5, payroll 3.",
+    "rows": [
+      {"resource_type": "document", "resource_id": "fin-900", "avg_score": 34.55, "max_score": 40, "scored": 11, "unscored": 2},
+      {"resource_type": "expense", "resource_id": "exp-1002", "avg_score": 10.0, "max_score": 10, "scored": 3, "unscored": 0},
+      {"resource_type": "document", "resource_id": "fin-042", "avg_score": 5.0, "max_score": 30, "scored": 12, "unscored": 3},
+      {"resource_type": "ops_console", "resource_id": "ops-console-prod", "avg_score": 0.0, "max_score": 0, "scored": 5, "unscored": 0},
+      {"resource_type": "payroll_export", "resource_id": "payroll-2026-11", "avg_score": 0.0, "max_score": 0, "scored": 3, "unscored": 0}
+    ]
+  },
+  "risk_rules": {
+    "why": "Scored decisions: 39 - G11 3 - G12 2 = 34. R5: G8 9 + G13 2 = 11 (0.32353). R2: G8 9 (0.26471). R4: G3 + G4 + G5 2 + G6 = 5 (0.14706).",
+    "rows": [
+      {"rule": "R5", "triggered": 11, "share": 0.3235},
+      {"rule": "R2", "triggered": 9, "share": 0.2647},
+      {"rule": "R4", "triggered": 5, "share": 0.1471}
+    ]
+  },
+  "latency_percentiles": {
+    "params": {"bucket_seconds": 86400},
+    "why": "Hits: G2 4 x 1.00. Misses, 35 sorted: 2.00 x6 (0-5), 3.00 x7 (6-12), 4.00 x11 (13-23), 5.00 x2 (24-25), 6.00 x3 (26-28), 8.00 x5 (29-33), 9.00 (34). Position p x 34: p50 17 -> 4.00; p95 32.3 -> between 8.00 and 8.00; p99 33.66 -> 8.00 + 0.66 x 1.00 = 8.66.",
+    "rows": [
+      {"bucket": "2026-11-02T00:00:00Z", "cache_hit": false, "decisions": 35, "p50": 4.0, "p95": 8.0, "p99": 8.66},
+      {"bucket": "2026-11-02T00:00:00Z", "cache_hit": true, "decisions": 4, "p50": 1.0, "p95": 1.0, "p99": 1.0}
+    ]
+  },
+  "deny_spikes": {
+    "params": {"window_seconds": 3600, "baseline_windows": 24, "min_count": 5, "k": 3},
+    "why": "Last hour [23:00, 24:00): mallory 8, erin 4 (below 5). mallory's 24 previous windows hold one denial (18:30, window 5): mean 1/24 = 0.0417, stddev sqrt(1/24 - 1/576) = 0.1998, threshold 0.0417 + 3 x max(0.1998, 1) = 3.04 < 8.",
+    "rows": [
+      {"subject_id": "mallory", "current": 8, "baseline_mean": 0.04, "baseline_stddev": 0.2, "threshold": 3.04}
+    ]
+  },
+  "top_denied_resources": {
+    "why": "fin-900: G8 9 + G12 2 = 11 of G3 + G4 + G8 9 + G12 2 = 13. ops-console-prod: 4 of 5. fin-042: G11 3 of G1 6 + G2 4 + G11 3 + G13 2 = 15.",
+    "rows": [
+      {"resource_type": "document", "resource_id": "fin-900", "denies": 11, "decisions": 13, "deny_share": 0.8462},
+      {"resource_type": "ops_console", "resource_id": "ops-console-prod", "denies": 4, "decisions": 5, "deny_share": 0.8},
+      {"resource_type": "document", "resource_id": "fin-042", "denies": 3, "decisions": 15, "deny_share": 0.2}
+    ]
+  },
+  "risk_levels_over_time": {
+    "params": {"bucket_seconds": 21600},
+    "why": "00-06: all 19 LOW. 06-12: G11 3 + G12 2 without level, G13 2 MEDIUM. 18-24: G8 9 MEDIUM, G9 4 LOW.",
+    "rows": [
+      {"bucket": "2026-11-02T00:00:00Z", "low": 19, "medium": 0, "high": 0, "critical": 0, "none": 0},
+      {"bucket": "2026-11-02T06:00:00Z", "low": 0, "medium": 2, "high": 0, "critical": 0, "none": 5},
+      {"bucket": "2026-11-02T12:00:00Z", "low": 0, "medium": 0, "high": 0, "critical": 0, "none": 0},
+      {"bucket": "2026-11-02T18:00:00Z", "low": 4, "medium": 9, "high": 0, "critical": 0, "none": 0}
+    ]
+  },
+  "break_glass": {
+    "why": "G10 only.",
+    "rows": [
+      {"decided_at": "2026-11-02T05:00:00Z", "subject_id": "erin", "resource_type": "ops_console", "resource_id": "ops-console-prod", "action": "admin", "decision": "ALLOW", "ticket_id": "INC-4711"}
+    ]
+  },
+  "failure_reasons": {
+    "params": {"bucket_seconds": 21600},
+    "why": "G11 3 ATTRIBUTES_UNAVAILABLE, G12 2 RISK_UNAVAILABLE, both in 06-12.",
+    "rows": [
+      {"bucket": "2026-11-02T06:00:00Z", "reason": "ATTRIBUTES_UNAVAILABLE", "decisions": 3},
+      {"bucket": "2026-11-02T06:00:00Z", "reason": "RISK_UNAVAILABLE", "decisions": 2}
+    ]
+  },
+  "cache_hit_ratio": {
+    "params": {"bucket_seconds": 21600},
+    "why": "00-06: G2 4 hits of 19 = 0.21053. 12-18 has no decision: ratio null, not 0.",
+    "rows": [
+      {"bucket": "2026-11-02T00:00:00Z", "decisions": 19, "hits": 4, "hit_ratio": 0.2105},
+      {"bucket": "2026-11-02T06:00:00Z", "decisions": 7, "hits": 0, "hit_ratio": 0.0},
+      {"bucket": "2026-11-02T12:00:00Z", "decisions": 0, "hits": 0, "hit_ratio": null},
+      {"bucket": "2026-11-02T18:00:00Z", "decisions": 13, "hits": 0, "hit_ratio": 0.0}
+    ]
+  },
+  "audit_health": {
+    "why": "41 rows (39 in the window, 2 outside) from one writer that stopped cleanly; its partitions exist, so the default partition is empty.",
+    "writers": [{"rows": 41, "first_seq": 1, "last_seq": 41, "last_seq_at_stop": 41, "anchored_seq": null, "gaps": []}],
+    "default_partition_rows": 0
+  }
+}

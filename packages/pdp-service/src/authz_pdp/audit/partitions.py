@@ -46,6 +46,23 @@ async def ensure_partitions(engine: AsyncEngine, months_ahead: int = 3) -> int:
     return int(created or 0)
 
 
+async def create_month(conn: AsyncConnection, month: date) -> None:
+    """Owner only: the partitions of a past month (seeders and tests that write history). The runtime
+    function creates the current month and the next ones only."""
+    first = month.replace(day=1)
+    following = date(first.year + first.month // 12, first.month % 12 + 1, 1)
+    for parent in PARENTS:
+        name = f"{parent}_y{first:%Y}m{first:%m}"
+        exists = await conn.scalar(text("SELECT to_regclass(:n) IS NOT NULL"), {"n": name})
+        if not exists:
+            await conn.execute(
+                text(
+                    f"CREATE TABLE {name} PARTITION OF {parent} "
+                    f"FOR VALUES FROM ('{first} 00:00:00+00') TO ('{following} 00:00:00+00')"
+                )
+            )
+
+
 async def default_rows(engine: AsyncEngine) -> int:
     """Rows in the default partition: should be 0 (a row there means a month had no partition)."""
     async with engine.connect() as conn:

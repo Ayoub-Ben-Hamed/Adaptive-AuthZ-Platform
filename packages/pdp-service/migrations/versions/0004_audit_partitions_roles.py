@@ -188,6 +188,8 @@ def _runtime_role() -> None:
         "GRANT USAGE ON SCHEMA public TO {r}",
         "GRANT SELECT ON departments, subjects, resources, devices, alembic_version, audit_chain_anchors, "
         "decision_audit_m4 TO {r}",
+        # Read the default partition directly: a count through the parent would scan every month.
+        "GRANT SELECT ON decision_audit_default TO {r}",
         "GRANT SELECT, INSERT ON auth_events, policies, named_conditions, policy_releases, decision_audit, "
         "decision_audit_detail TO {r}",
         "GRANT UPDATE (status, risk_after) ON auth_events TO {r}",

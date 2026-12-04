@@ -3,6 +3,7 @@
 import asyncio
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
@@ -76,9 +77,9 @@ async def engine(migrated: str) -> AsyncIterator[AsyncEngine]:
     await db.dispose()
 
 
-@pytest.fixture
-async def fresh_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
-    """An empty database of its own at the Alembic head, for tests that change shared state (policies)."""
+@asynccontextmanager
+async def own_database(database_url: str) -> AsyncIterator[AsyncEngine]:
+    """An empty database at the Alembic head (owner engine), dropped afterwards."""
     name = f"t_{uuid.uuid4().hex[:12]}"
     admin = create_async_engine(database_url, isolation_level="AUTOCOMMIT")
     async with admin.connect() as conn:
@@ -93,6 +94,13 @@ async def fresh_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
         async with admin.connect() as conn:
             await conn.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
         await admin.dispose()
+
+
+@pytest.fixture
+async def fresh_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
+    """An empty database of its own at the Alembic head, for tests that change shared state (policies)."""
+    async with own_database(database_url) as db:
+        yield db
 
 
 @pytest.fixture(scope="session")
