@@ -4,11 +4,9 @@ Every failure ends in a DENY with its own reason; no path returns ALLOW on error
 """
 
 import asyncio
-import dataclasses
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
@@ -39,10 +37,12 @@ from authz_core.pip import build_attributes
 from authz_core.pip.ipintel import IpIntelligence
 from authz_core.pip.ports import DeviceRegistry, ResourceSource, SubjectSource
 from authz_core.policy.combining import evaluate
-from authz_pdp.adapters.postgres.audit import AuditRecord
+from authz_pdp.adapters.postgres.audit import Submission
 from authz_pdp.application.caches import Caches, request_hash
 from authz_pdp.application.policy_runtime import PolicyRuntime
 from authz_pdp.application.risk_service import RiskService
+from authz_pdp.audit.build import Trace, build, superseded
+from authz_pdp.audit.record import AuditRecord
 
 log = structlog.get_logger(__name__)
 
@@ -56,7 +56,12 @@ class DecisionService(Protocol):
     """Turns a validated request from an authenticated PEP into a decision."""
 
     async def decide(
-        self, request: AuthorizationRequest, *, pep_id: str, idempotency_key: str | None = None
+        self,
+        request: AuthorizationRequest,
+        *,
+        pep_id: str,
+        idempotency_key: str | None = None,
+        correlation_id: str = "",
     ) -> Decision:
         """Decide; implementations must never return ALLOW on error."""
         ...
@@ -66,7 +71,12 @@ class PlaceholderDecisionService:
     """Module 1's service, kept for tests of the HTTP layer: every valid request is DENY."""
 
     async def decide(
-        self, request: AuthorizationRequest, *, pep_id: str, idempotency_key: str | None = None
+        self,
+        request: AuthorizationRequest,
+        *,
+        pep_id: str,
+        idempotency_key: str | None = None,
+        correlation_id: str = "",
     ) -> Decision:
         """Always DENY ``NOT_EVALUATED``."""
         return Decision(
@@ -85,20 +95,14 @@ class IdempotencyConflictError(ValueError):
 class AuditPort(Protocol):
     """What the service needs from ``AuditWriter``."""
 
-    async def write_now(self, record: AuditRecord) -> None: ...
+    def submit(self, record: AuditRecord, *, wait: bool) -> Submission: ...
 
-    def enqueue(self, record: AuditRecord) -> bool: ...
+    def replace(self, sub: Submission, record: AuditRecord) -> bool: ...
 
 
-@dataclass
-class _Trace:
-    """What the pipeline learned so far; the audit record is built from it, also after a failure."""
-
-    sensitivity: Sensitivity | None = None
-    risk: RiskSummary | None = None
-    contributions: dict[str, int] = field(default_factory=dict)
-    cache_hit: bool = False
-    cache: str = "not checked"
+def _summary(trace: Trace) -> RiskSummary | None:
+    a = trace.assessment
+    return RiskSummary(score=a.score, level=a.level) if a else None
 
 
 def _deny(decision_id: uuid.UUID, reason: ReasonCode, *, terminate: bool = False) -> Decision:
@@ -135,48 +139,50 @@ class PdpDecisionService:
         self._deadline = deadline_ms / 1000
 
     async def decide(
-        self, request: AuthorizationRequest, *, pep_id: str, idempotency_key: str | None = None
+        self,
+        request: AuthorizationRequest,
+        *,
+        pep_id: str,
+        idempotency_key: str | None = None,
+        correlation_id: str = "",
     ) -> Decision:
-        """Run the pipeline and the synchronous audit under the deadline. Raises only
-        ``IdempotencyConflictError`` and genuine bugs (500 ENGINE_FAILURE with decision DENY)."""
+        """Run the pipeline and the audit write under the deadline. Raises only ``IdempotencyConflictError``
+        and genuine bugs (500 ENGINE_FAILURE with decision DENY)."""
         if idempotency_key is not None:
             replay = await self._replay(pep_id, idempotency_key, request)
             if replay is not None:
                 return replay
-        started = time.perf_counter()
+        loop = asyncio.get_running_loop()
+        started, deadline = time.perf_counter(), loop.time() + self._deadline
         now = self._clock()
         # With an Idempotency-Key the id is derived from it: a retry that missed the replay store
-        # records the same SENSITIVE_ACTION event id, which the Lua marker applies once.
+        # records the same SENSITIVE_ACTION event id, which the Lua marker applies once. Otherwise UUIDv7:
+        # time-ordered ids insert at the right edge of the audit indexes.
         decision_id = (
             uuid.uuid5(_IDEMPOTENCY_NAMESPACE, f"{pep_id}/{idempotency_key}")
             if idempotency_key
-            else uuid.uuid4()
+            else uuid.uuid7()
         )
-        trace = _Trace()
+        trace = Trace()
+
+        def record(decision: Decision) -> AuditRecord:
+            return build(
+                request=request,
+                decision=decision,
+                trace=trace,
+                pep_id=pep_id,
+                correlation=correlation_id,
+                decided_at=now,
+                latency_ms=(time.perf_counter() - started) * 1000,
+            )
+
         try:
-            async with asyncio.timeout(self._deadline):
+            async with asyncio.timeout_at(deadline):
                 decision = await self._pipeline(request, decision_id, now, trace)
-                decision = await self._audit_write(
-                    request=request,
-                    decision=decision,
-                    pep_id=pep_id,
-                    now=now,
-                    started=started,
-                    trace=trace,
-                    sync=True,
-                )
         except TimeoutError:
             log.warning("decision_timeout", decision_id=str(decision_id), deadline_s=self._deadline)
             decision = _deny(decision_id, ReasonCode.DECISION_TIMEOUT)
-            await self._audit_write(
-                request=request,
-                decision=decision,
-                pep_id=pep_id,
-                now=now,
-                started=started,
-                trace=trace,
-                sync=False,
-            )
+        decision = await self._audit_write(record(decision), decision, trace, deadline)
         if idempotency_key is not None:
             await self._quietly(self._caches.put_idempotent(pep_id, idempotency_key, request, decision))
         return decision
@@ -194,7 +200,7 @@ class PdpDecisionService:
         return decision
 
     async def _pipeline(
-        self, request: AuthorizationRequest, decision_id: uuid.UUID, now: datetime, trace: _Trace
+        self, request: AuthorizationRequest, decision_id: uuid.UUID, now: datetime, trace: Trace
     ) -> Decision:
         epoch = await self._epoch()
         try:
@@ -207,6 +213,7 @@ class PdpDecisionService:
         # An unknown resource is treated as HIGH: audited synchronously, never cached.
         sensitivity = resource.sensitivity if resource is not None else Sensitivity.HIGH
         trace.sensitivity = sensitivity
+        trace.network = self._ips.lookup(request.context.ip)
 
         risk = await self._assess(
             request=request,
@@ -221,9 +228,11 @@ class PdpDecisionService:
         if isinstance(risk, Decision):
             return risk
 
+        trace.risk_view = risk
         release, generation = self._runtime.release, self._runtime.generation
         if release is None or generation is None:
             return _deny(decision_id, ReasonCode.NO_ACTIVE_RELEASE)
+        trace.release_no, trace.generation = release.release_no, generation
 
         key: str | None = None
         if epoch is not None and risk.available and sensitivity is not Sensitivity.HIGH:
@@ -231,17 +240,19 @@ class PdpDecisionService:
             cached = await self._cached(key)
             if cached is not None:
                 trace.cache_hit, trace.cache = True, "hit"
-                return cached.model_copy(update={"decision_id": decision_id, "risk": trace.risk})
+                trace.origin_decision_id = cached.decision_id
+                return cached.model_copy(update={"decision_id": decision_id, "risk": _summary(trace)})
 
-        network = self._ips.lookup(request.context.ip)
-        attrs = build_attributes(request, subject, resource, device, now, network=network)
+        attrs = build_attributes(request, subject, resource, device, now, network=trace.network)
         result = evaluate(release, attrs)
+        trace.evaluation = result
         auth_age = attrs.get("env.auth_age_seconds")
         state = StepUpState(
             request.context.acr,
             auth_age if isinstance(auth_age, int) and not isinstance(auth_age, bool) else 0,
             possible=subject is not None and subject.mfa_enrolled and request.context.channel is Channel.WEB,
         )
+        trace.step_up = state
         outcome = combine(result, risk, sensitivity, state)
         decision = self._decision(
             decision_id=decision_id,
@@ -333,7 +344,7 @@ class PdpDecisionService:
         device: Device | None,
         sensitivity: Sensitivity,
         epoch: int | None,
-        trace: _Trace,
+        trace: Trace,
     ) -> RiskView | Decision:
         """Session check, sensitive-action record, live risk. A ``Decision`` return means DENY now."""
         store = self._risk.store
@@ -365,8 +376,7 @@ class PdpDecisionService:
         except RedisError as exc:
             log.error("risk_unavailable", decision_id=str(decision_id), error=type(exc).__name__)
             return RiskView.unavailable()
-        trace.risk = RiskSummary(score=assessment.score, level=assessment.level)
-        trace.contributions = assessment.points()
+        trace.assessment = assessment
         return RiskView(assessment.level, assessment.projected_level)
 
     async def _cached(self, key: str) -> Decision | None:
@@ -383,7 +393,7 @@ class PdpDecisionService:
         result: PolicyResult,
         matched: tuple[str, ...],
         release: int | None,
-        trace: _Trace,
+        trace: Trace,
     ) -> Decision:
         return Decision(
             decision_id=decision_id,
@@ -392,54 +402,42 @@ class PdpDecisionService:
             obligations=outcome.obligations,
             advice=("AUDIT_ALERT",) if "AUDIT_ALERT" in outcome.advice else (),
             policy=PolicySummary(result=result, matched=matched, release=release),
-            risk=trace.risk,
+            risk=_summary(trace),
             ttl_seconds=0,
         )
 
     async def _audit_write(
-        self,
-        *,
-        request: AuthorizationRequest,
-        decision: Decision,
-        pep_id: str,
-        now: datetime,
-        started: float,
-        trace: _Trace,
-        sync: bool,
+        self, record: AuditRecord, decision: Decision, trace: Trace, deadline: float
     ) -> Decision:
-        """HIGH sensitivity (and unknown resources) are written before the response; if that write
-        fails the decision becomes DENY ``AUDIT_UNAVAILABLE``. Everything else is queued."""
-        record = AuditRecord(
-            decision_id=decision.decision_id,
-            decided_at=now,
-            pep_id=pep_id,
-            subject_id=request.subject.id,
-            session_id=request.context.session_id,
-            resource_type=request.resource.type.value,
-            resource_id=request.resource.id,
-            action=request.action.value,
-            decision=decision.decision.value,
-            reasons=[r.value for r in decision.reasons],
-            risk_score=trace.risk.score if trace.risk else None,
-            risk_level=trace.risk.level.value if trace.risk else None,
-            release_no=decision.policy.release,
-            cache_hit=trace.cache_hit,
-            latency_ms=round((time.perf_counter() - started) * 1000, 2),
-            detail={
-                "request": request.model_dump(mode="json"),
-                "matched": list(decision.policy.matched),
-                "risk_rules": trace.contributions,
-                "obligations": [o.model_dump(mode="json") for o in decision.obligations],
-                "cache": trace.cache,
-            },
-        )
-        if not (sync and trace.sensitivity is Sensitivity.HIGH):
-            self._audit.enqueue(record)
+        """HIGH sensitivity and unknown resources wait for the write; so does any record when the queue is
+        full (plan A4). A waited write that fails turns the decision into DENY ``AUDIT_UNAVAILABLE``. If the
+        deadline fires first, a record not yet taken into a batch is swapped for the DECISION_TIMEOUT one;
+        a record already being written decides the answer by its outcome, so the stored record always
+        equals the answer the PEP gets."""
+        # A DENY for an expired deadline gains nothing from waiting: the budget is gone and denying is safe.
+        wait = trace.sensitivity is Sensitivity.HIGH and ReasonCode.DECISION_TIMEOUT not in decision.reasons
+        sub = self._audit.submit(record, wait=wait)
+        if sub.future is None:
             return decision
         try:
-            await self._audit.write_now(record)
+            async with asyncio.timeout_at(deadline):
+                await asyncio.shield(sub.future)
+        except TimeoutError:
+            timeout = _deny(decision.decision_id, ReasonCode.DECISION_TIMEOUT)
+            if self._audit.replace(sub, superseded(record, timeout)):
+                log.warning("decision_timeout", decision_id=str(decision.decision_id), during="audit")
+                return timeout
+            try:
+                await sub.future
+            except STORE_ERRORS as exc:
+                return self._audit_unavailable(record, decision, exc)
         except STORE_ERRORS as exc:
-            log.error("audit_unavailable", decision_id=str(decision.decision_id), error=type(exc).__name__)
-            self._audit.enqueue(dataclasses.replace(record, decision="DENY", reasons=["AUDIT_UNAVAILABLE"]))
-            return _deny(decision.decision_id, ReasonCode.AUDIT_UNAVAILABLE)
+            return self._audit_unavailable(record, decision, exc)
         return decision
+
+    def _audit_unavailable(self, record: AuditRecord, decision: Decision, exc: Exception) -> Decision:
+        log.error("audit_unavailable", decision_id=str(decision.decision_id), error=type(exc).__name__)
+        denied = _deny(decision.decision_id, ReasonCode.AUDIT_UNAVAILABLE)
+        # Not waited: the store just failed, and the answer is already the safe one.
+        self._audit.submit(superseded(record, denied), wait=False)
+        return denied

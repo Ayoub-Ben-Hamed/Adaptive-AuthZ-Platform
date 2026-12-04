@@ -1,6 +1,7 @@
 """Alembic environment: async engine on asyncpg, same driver as the PDP."""
 
 import asyncio
+import re
 from logging.config import fileConfig
 
 from alembic import context
@@ -17,11 +18,21 @@ if config.config_file_name is not None and config.attributes.get("configure_logg
 
 def _url() -> str:
     url = config.get_main_option("sqlalchemy.url")
-    return url if url else load_settings().database_url.get_secret_value()
+    return url if url else load_settings().owner_url()
+
+
+_NOT_IN_METADATA = re.compile(r"^decision_audit(_detail)?_(y\d{4}m\d{2}|default)$|^decision_audit_m4$")
+"""Monthly partitions (created at runtime) and the read-only Module 4 audit table are not in tables.py."""
+
+
+def _include_name(name: str | None, type_: str, _parent: object) -> bool:
+    return not (type_ == "table" and name is not None and _NOT_IN_METADATA.match(name))
 
 
 def _run(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=metadata, compare_type=True)
+    context.configure(
+        connection=connection, target_metadata=metadata, compare_type=True, include_name=_include_name
+    )
     with context.begin_transaction():
         context.run_migrations()
 

@@ -75,6 +75,8 @@ class PdpClient:
         """One decision under the deadline. Every attempt of this call sends the same Idempotency-Key."""
         body = json.dumps(authorization_body(ctx, action, resource_type, resource_id)).encode()
         headers = {"Content-Type": "application/json", "Idempotency-Key": uuid.uuid4().hex}
+        if ctx.request_id:
+            headers["X-Request-Id"] = ctx.request_id
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._settings.deadline
         try:

@@ -34,7 +34,12 @@ def settings(**changes: Any) -> Settings:
 
 class ExplodingService:
     async def decide(
-        self, request: AuthorizationRequest, *, pep_id: str, idempotency_key: str | None = None
+        self,
+        request: AuthorizationRequest,
+        *,
+        pep_id: str,
+        idempotency_key: str | None = None,
+        correlation_id: str = "",
     ) -> Decision:
         raise RuntimeError("database password is hunter2")
 

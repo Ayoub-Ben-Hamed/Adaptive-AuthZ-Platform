@@ -9,12 +9,21 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
+from authz_pdp.adapters.postgres.roles import ensure_runtime_login
+
 PDP_DIR = Path(__file__).resolve().parents[2]
 REDIS_PASSWORD = "test-redis-password"
+APP_USER, APP_PASSWORD = "authz_app", "test-app-password"
+
+
+def as_app(url: str) -> str:
+    """The same database as the runtime login (member of ``authz_runtime``), as the PDP connects."""
+    return make_url(url).set(username=APP_USER, password=APP_PASSWORD).render_as_string(hide_password=False)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -84,3 +93,11 @@ async def fresh_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
         async with admin.connect() as conn:
             await conn.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
         await admin.dispose()
+
+
+@pytest.fixture(scope="session")
+async def app_role(migrated: str) -> str:
+    """Create the runtime login once (roles are cluster-wide); returns its URL to the shared database.
+    Databases made by ``fresh_engine`` get the same grants from migration 0004."""
+    await ensure_runtime_login(migrated, as_app(migrated))
+    return as_app(migrated)

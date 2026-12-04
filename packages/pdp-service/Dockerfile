@@ -21,5 +21,6 @@ ENV PATH=/opt/venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AUTHZ_
 WORKDIR /app
 USER authz
 EXPOSE 8080
-# Migrate to the Alembic head, then serve (proxy headers off: see authz_pdp/cli.py).
-CMD ["sh", "-c", "alembic -c /app/alembic.ini upgrade head && exec authz-pdp serve --host 0.0.0.0 --port 8080"]
+# As the owner: migrate to the Alembic head and create the runtime login; then serve as that login
+# (proxy headers off: see authz_pdp/cli.py).
+CMD ["sh", "-c", "alembic -c /app/alembic.ini upgrade head && authz-pdp db-user && exec authz-pdp serve --host 0.0.0.0 --port 8080"]

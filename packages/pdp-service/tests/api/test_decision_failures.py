@@ -49,7 +49,7 @@ async def test_postgres_down_denies_attributes_unavailable() -> None:
         ["ATTRIBUTES_UNAVAILABLE"],
         "NOT_EVALUATED",
     )
-    assert pdp.audit.queued[0].reasons == ["ATTRIBUTES_UNAVAILABLE"]
+    assert pdp.audit.queued[0].reasons == ("ATTRIBUTES_UNAVAILABLE",)
 
 
 async def test_cache_store_down_still_decides_from_postgres_and_caches_nothing() -> None:
@@ -85,7 +85,7 @@ async def test_the_deadline_denies_and_still_audits() -> None:
     await pdp.login("alice")
     decision = await pdp.ask(*ALICE_FIN_042)
     assert decision["reasons"] == ["DECISION_TIMEOUT"]
-    assert pdp.audit.queued[0].reasons == ["DECISION_TIMEOUT"]
+    assert pdp.audit.queued[0].reasons == ("DECISION_TIMEOUT",)
 
 
 async def test_audit_down_for_high_denies_and_queues_the_denial() -> None:
@@ -93,13 +93,28 @@ async def test_audit_down_for_high_denies_and_queues_the_denial() -> None:
     await pdp.login("bob")
     decision = await pdp.ask("bob", "document", "fin-900", "read", acr="mfa", auth_age=60)
     assert decision["reasons"] == ["AUDIT_UNAVAILABLE"]
-    assert (pdp.audit.queued[0].decision, pdp.audit.queued[0].reasons) == ("DENY", ["AUDIT_UNAVAILABLE"])
+    denial = pdp.audit.queued[0]
+    assert (denial.decision, denial.reasons) == ("DENY", ("AUDIT_UNAVAILABLE",))
+    # The explanation keeps what the pipeline had decided before the store failed.
+    assert denial.detail["replaced"] == {
+        "decision": "ALLOW",
+        "reasons": ["POLICY_PERMIT", "POLICY_REQUIRES_STEP_UP", "STEP_UP_SATISFIED"],
+    }
 
 
-async def test_a_full_audit_queue_does_not_change_the_decision() -> None:
+async def test_s_6_08_a_full_queue_writes_synchronously_and_keeps_the_decision() -> None:
     pdp = Pdp(audit=FakeAudit(capacity=0))
     await pdp.login("alice")
     assert (await pdp.ask(*ALICE_FIN_042))["decision"] == "ALLOW"
+    assert [r.resource_id for r in pdp.audit.sync] == ["fin-042"]
+
+
+async def test_s_6_07_a_full_queue_with_the_store_down_denies() -> None:
+    pdp = Pdp(audit=FakeAudit(capacity=0, fail_sync=True))
+    await pdp.login("alice")
+    decision = await pdp.ask(*ALICE_FIN_042)
+    assert (decision["decision"], decision["reasons"]) == ("DENY", ["AUDIT_UNAVAILABLE"])
+    assert [(r.decision, r.reasons) for r in pdp.audit.queued] == [("DENY", ("AUDIT_UNAVAILABLE",))]
 
 
 async def test_high_sensitivity_is_audited_before_the_response() -> None:

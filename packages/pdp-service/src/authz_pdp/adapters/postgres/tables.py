@@ -13,20 +13,26 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     Numeric,
+    SmallInteger,
     Table,
     Text,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 
 from authz_core.model import (
+    Action,
     AuthEventType,
     Effect,
     EmploymentStatus,
     EmploymentType,
+    PolicyResult,
     ResourceType,
+    RiskLevel,
     Sensitivity,
 )
 
@@ -173,28 +179,88 @@ policy_state = Table(
     CheckConstraint("id = 1", name="single_row"),
 )
 
+AUDIT_PARTITION_BY = "RANGE (decided_at)"
+"""Both audit tables are range-partitioned by month (migration 0004); partitions are created by
+``authz_create_audit_partitions`` and dropped by retention, never by Alembic."""
+
 decision_audit = Table(
     "decision_audit",
     metadata,
     Column("decision_id", UUID(as_uuid=True), primary_key=True),
-    Column("decided_at", DateTime(timezone=True), nullable=False),
+    Column("decided_at", DateTime(timezone=True), primary_key=True),
+    Column("writer_id", UUID(as_uuid=True), nullable=False),
+    Column("seq", BigInteger, nullable=False),
+    Column("prev_hash", LargeBinary, nullable=False),
+    Column("record_hash", LargeBinary, nullable=False),
+    Column("correlation_id", Text, nullable=False),
+    Column("origin_decision_id", UUID(as_uuid=True)),
     Column("pep_id", Text, nullable=False),
     Column("subject_id", Text, nullable=False),
     Column("session_id", Text, nullable=False),
     Column("resource_type", Text, nullable=False),
     Column("resource_id", Text, nullable=False),
     Column("action", Text, nullable=False),
+    Column("sensitivity", Text),
     Column("decision", Text, nullable=False),
     Column("reasons", ARRAY(Text), nullable=False),
-    Column("risk_score", Integer),
-    Column("risk_level", Text),
+    Column("policy_result", Text, nullable=False),
     Column("release_no", Integer),
-    Column("cache_hit", Boolean, nullable=False),
+    Column("applicable_policies", ARRAY(Text), nullable=False),
+    Column("matched_policies", ARRAY(Text), nullable=False),
+    Column("risk_score", SmallInteger),
+    Column("risk_level", Text),
+    Column("risk_rules", ARRAY(Text), nullable=False),
     Column("latency_ms", Numeric(8, 2), nullable=False),
-    Column("detail", JSONB, nullable=False),
+    Column("cache_hit", Boolean, nullable=False),
     CheckConstraint(_one_of("decision", Effect), name="decision"),
-    Index("ix_decision_audit_decided_at", "decided_at"),
+    CheckConstraint(_one_of("action", Action), name="action"),
+    CheckConstraint(_one_of("resource_type", ResourceType), name="resource_type"),
+    CheckConstraint(_one_of("sensitivity", Sensitivity), name="sensitivity"),
+    CheckConstraint(_one_of("policy_result", PolicyResult), name="policy_result"),
+    CheckConstraint(_one_of("risk_level", RiskLevel), name="risk_level"),
+    CheckConstraint("seq >= 1", name="seq_positive"),
     Index("ix_decision_audit_subject_id_decided_at", "subject_id", "decided_at"),
-    Index("ix_decision_audit_decision_decided_at", "decision", "decided_at"),
+    Index("ix_decision_audit_session_id_decided_at", "session_id", "decided_at"),
+    Index("ix_decision_audit_correlation_id", "correlation_id"),
+    Index("ix_decision_audit_writer_id_seq", "writer_id", "seq"),
+    Index("ix_decision_audit_deny_decided_at", "decided_at", postgresql_where=text("decision = 'DENY'")),
+    Index("ix_decision_audit_decided_at_brin", "decided_at", postgresql_using="brin"),
+    postgresql_partition_by=AUDIT_PARTITION_BY,
 )
-"""Minimal audit (Module 4): one row per decision. Module 6 adds monthly partitions and append-only grants."""
+"""Fact table: the narrow columns every dashboard query reads (plan A2). Append-only: the runtime role has
+SELECT and INSERT only, and triggers refuse UPDATE, DELETE and TRUNCATE for everyone else."""
+
+decision_audit_detail = Table(
+    "decision_audit_detail",
+    metadata,
+    Column("decision_id", UUID(as_uuid=True), primary_key=True),
+    Column("decided_at", DateTime(timezone=True), primary_key=True),
+    Column("detail", JSONB, nullable=False),
+    postgresql_partition_by=AUDIT_PARTITION_BY,
+)
+"""The explanation of one decision (request, attributes used, policy trace, risk rules, matrix inputs).
+Read by key only; written in the same transaction as the fact row."""
+
+audit_writers = Table(
+    "audit_writers",
+    metadata,
+    Column("writer_id", UUID(as_uuid=True), primary_key=True),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    Column("host", Text, nullable=False),
+    Column("stopped_at", DateTime(timezone=True)),
+    Column("last_seq", BigInteger),
+)
+"""One row per PDP process that wrote audit records. A writer without ``stopped_at`` that is not running
+ended without a clean shutdown: records still queued in its memory may be lost (plan A5)."""
+
+audit_chain_anchors = Table(
+    "audit_chain_anchors",
+    metadata,
+    Column("writer_id", UUID(as_uuid=True), primary_key=True),
+    Column("partition_name", Text, primary_key=True),
+    Column("last_seq", BigInteger, nullable=False),
+    Column("last_hash", LargeBinary, nullable=False),
+    Column("rows", BigInteger, nullable=False),
+    Column("recorded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
+"""Where each writer's chain continues after retention dropped a partition: verify starts from here."""

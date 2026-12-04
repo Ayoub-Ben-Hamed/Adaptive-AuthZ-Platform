@@ -26,6 +26,10 @@ class Settings(BaseSettings):
 
     env: Env = Env.LOCAL
     database_url: SecretStr
+    """The runtime role's connection (``authz_app`` in ``authz_runtime``): audit INSERT and SELECT only."""
+    owner_database_url: SecretStr | None = None
+    """The schema owner: migrations, seed, retention, ``db-user``. Unset means ``database_url`` is the owner
+    (the pre-Module 6 setup; the triggers still refuse audit changes)."""
     redis_url: SecretStr
     log_level: str = "INFO"
     max_body_bytes: int = Field(default=16_384, gt=0, le=1_048_576)
@@ -53,6 +57,10 @@ class Settings(BaseSettings):
         self.risk_thresholds()  # raises ValueError if they do not ascend within 1..100
         parse_pep_keys(self.pep_api_keys)  # raises on a malformed entry, at startup
         return self
+
+    def owner_url(self) -> str:
+        """URL for schema and data administration: the owner's if configured, else the runtime URL."""
+        return (self.owner_database_url or self.database_url).get_secret_value()
 
     def risk_thresholds(self) -> LevelThresholds:
         """Lower bounds of the MEDIUM, HIGH and CRITICAL risk levels."""

@@ -4975,6 +4975,24 @@
               "description": "Optional; a retry with the same key and body within 60 s replays the decision",
               "title": "Idempotency-Key"
             }
+          },
+          {
+            "description": "Optional correlation id, [A-Za-z0-9._-]{1,64}; generated (UUIDv7) when absent or malformed, stored in the audit record and echoed in the response",
+            "in": "header",
+            "name": "x-request-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional correlation id, [A-Za-z0-9._-]{1,64}; generated (UUIDv7) when absent or malformed, stored in the audit record and echoed in the response",
+              "title": "X-Request-Id"
+            }
           }
         ],
         "requestBody": {

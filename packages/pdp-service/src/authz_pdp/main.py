@@ -23,7 +23,7 @@ from authz_core.model import AuthEvent, AuthorizationRequest
 from authz_core.policy.model import NamedCondition, Policy
 from authz_pdp.adapters.ipintel import load_ip_table
 from authz_pdp.adapters.kv import RedisKv
-from authz_pdp.adapters.postgres.audit import AuditWriter
+from authz_pdp.adapters.postgres.audit import AuditWriter, PostgresAuditSink
 from authz_pdp.adapters.postgres.engine import create_engine
 from authz_pdp.adapters.postgres.repositories import (
     PostgresDeviceRegistry,
@@ -105,7 +105,9 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
     caches = Caches(RedisKv(redis))
     app.state.caches = caches
     app.state.rate_limiter = RateLimiter(RedisKv(redis), settings.rate_limit_per_minute)
-    app.state.audit = AuditWriter(db, queue_size=settings.audit_queue_size)
+    app.state.audit = AuditWriter(
+        PostgresAuditSink(db), clock=app.state.clock, queue_size=settings.audit_queue_size
+    )
     if app.state.decision_service is None:
         app.state.decision_service = PdpDecisionService(
             subjects=subjects,
@@ -162,7 +164,13 @@ def create_app(
         runtime: PolicyRuntime = app.state.policy_runtime
         service = _wire(app, settings, db, redis)
         if settings.seed_on_startup:
-            await load_seed(db, settings.seed_dir)
+            # Seeding writes subjects, resources and policies: the owner's job, not the runtime role's.
+            owner = engine if engine is not None else create_engine(settings, owner=True)
+            try:
+                await load_seed(owner, settings.seed_dir)
+            finally:
+                if owner is not engine:
+                    await owner.dispose()
             await app.state.caches.bump_epoch()
         await runtime.refresh(service)
         reloader = asyncio.create_task(runtime.run(service, settings.policy_reload_seconds))

@@ -12,14 +12,14 @@ from typing import Any
 import httpx
 from redis.asyncio import Redis
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from authz_pdp.adapters.postgres.tables import decision_audit
+from authz_pdp.adapters.postgres.tables import decision_audit, decision_audit_detail
 from authz_pdp.main import create_app
 from authz_pdp.seed.loader import load_seed
 from authz_pdp.settings import Env, Settings
 
-from .conftest import PDP_DIR
+from .conftest import PDP_DIR, as_app
 
 NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 PEP = "integration-pep-key-0123456789"
@@ -30,20 +30,26 @@ PRODUCER = "integration-producer-key"
 async def pdp(
     engine: AsyncEngine, redis_url: str, deadline_ms: int = 2000
 ) -> AsyncIterator[httpx.AsyncClient]:
+    owner_url = engine.url.render_as_string(hide_password=False)
+    runtime = create_async_engine(as_app(owner_url))  # the PDP serves as the runtime role, like production
     settings = Settings(
         env=Env.TEST,
-        database_url=engine.url.render_as_string(hide_password=False),  # type: ignore[arg-type]
+        database_url=as_app(owner_url),  # type: ignore[arg-type]
+        owner_database_url=owner_url,  # type: ignore[arg-type]
         redis_url=redis_url,  # type: ignore[arg-type]
         pep_api_keys=f"demo-app:{PEP}",  # type: ignore[arg-type]
         event_producer_api_key=PRODUCER,  # type: ignore[arg-type]
         store_timeout_seconds=0.5,
         decision_deadline_ms=deadline_ms,
     )
-    app = create_app(settings, engine=engine, clock=lambda: NOW)
-    async with app.router.lifespan_context(app):
-        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-        async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as client:
-            yield client
+    app = create_app(settings, engine=runtime, clock=lambda: NOW)
+    try:
+        async with app.router.lifespan_context(app):
+            transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+            async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as client:
+                yield client
+    finally:
+        await runtime.dispose()
 
 
 async def login(client: httpx.AsyncClient, user: str, device: str) -> None:
@@ -94,7 +100,16 @@ async def audit_rows(engine: AsyncEngine) -> list[Any]:
     for _ in range(50):  # the queued path writes in the background
         async with engine.connect() as conn:
             rows = (
-                (await conn.execute(select(decision_audit).order_by(decision_audit.c.decided_at)))
+                (
+                    await conn.execute(
+                        select(decision_audit, decision_audit_detail.c.detail)
+                        .join(
+                            decision_audit_detail,
+                            decision_audit_detail.c.decision_id == decision_audit.c.decision_id,
+                        )
+                        .order_by(decision_audit.c.decided_at, decision_audit.c.seq)
+                    )
+                )
                 .mappings()
                 .all()
             )
@@ -104,7 +119,7 @@ async def audit_rows(engine: AsyncEngine) -> list[Any]:
     return []
 
 
-async def test_decisions_on_real_stores(fresh_engine: AsyncEngine, redis_url: str) -> None:
+async def test_decisions_on_real_stores(fresh_engine: AsyncEngine, redis_url: str, app_role: str) -> None:
     await flushed(redis_url)
     await load_seed(fresh_engine, PDP_DIR / "seed")
     async with pdp(fresh_engine, redis_url) as client:
@@ -139,7 +154,7 @@ async def test_decisions_on_real_stores(fresh_engine: AsyncEngine, redis_url: st
     assert rows[uuid.UUID(allowed["decision_id"])]["detail"]["cache"] == "satisfied by an MFA that will age"
 
 
-async def test_cache_hit_on_real_redis(fresh_engine: AsyncEngine, redis_url: str) -> None:
+async def test_cache_hit_on_real_redis(fresh_engine: AsyncEngine, redis_url: str, app_role: str) -> None:
     await flushed(redis_url)
     await load_seed(fresh_engine, PDP_DIR / "seed")
     async with pdp(fresh_engine, redis_url) as client:
@@ -161,7 +176,7 @@ async def test_cache_hit_on_real_redis(fresh_engine: AsyncEngine, redis_url: str
     assert [rows[i] for i in ids] == [False, True]
 
 
-async def test_redis_down_on_the_real_app(fresh_engine: AsyncEngine) -> None:
+async def test_redis_down_on_the_real_app(fresh_engine: AsyncEngine, app_role: str) -> None:
     await load_seed(fresh_engine, PDP_DIR / "seed")
     # The production deadline (250 ms): Redis must fail fast enough for the degraded mode to answer.
     async with pdp(fresh_engine, "redis://127.0.0.1:1/0", deadline_ms=250) as client:

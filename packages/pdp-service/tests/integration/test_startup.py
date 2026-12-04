@@ -25,8 +25,9 @@ def settings(database_url: str, redis_url: str, **changes: object) -> Settings:
     return Settings(**(values | changes))  # type: ignore[arg-type]
 
 
-async def test_app_starts_seeds_and_is_ready(migrated: str, redis_url: str) -> None:
-    app = create_app(settings(migrated, redis_url, seed_on_startup=True))
+async def test_app_starts_seeds_and_is_ready(migrated: str, redis_url: str, app_role: str) -> None:
+    # Served as the runtime role; the seed runs as the owner (the runtime role cannot write subjects).
+    app = create_app(settings(app_role, redis_url, seed_on_startup=True, owner_database_url=migrated))
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as client:

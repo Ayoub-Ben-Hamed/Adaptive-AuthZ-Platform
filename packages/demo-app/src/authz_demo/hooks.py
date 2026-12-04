@@ -1,6 +1,7 @@
 """The demo's side of the PEP: building the request context and turning refusals into HTTP."""
 
 import secrets
+import uuid
 
 import structlog
 from starlette.requests import HTTPConnection, Request
@@ -56,6 +57,9 @@ class DemoHooks:
         app = demo(conn)
         glass = session.break_glass
         active = glass is not None and glass.until > app.clock()
+        # One id per request, in this app's log lines (contextvars) and in the PDP's audit record.
+        request_id = str(uuid.uuid7())
+        structlog.contextvars.bind_contextvars(request_id=request_id)
         return PepContext(
             subject_id=session.user_id,
             session_id=session.handle,
@@ -66,6 +70,7 @@ class DemoHooks:
             device_id=device,
             break_glass=active,
             ticket_id=glass.ticket_id if active and glass else None,
+            request_id=request_id,
         )
 
     async def _token_refresh(

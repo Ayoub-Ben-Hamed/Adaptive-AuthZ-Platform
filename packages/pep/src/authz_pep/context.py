@@ -18,6 +18,8 @@ class PepContext:
     device_id: str | None = None
     break_glass: bool = False
     ticket_id: str | None = None
+    request_id: str | None = None
+    """Correlation id sent as ``X-Request-Id`` (not in the body); the PDP stores it in the audit record."""
 
     def __post_init__(self) -> None:
         if self.auth_time.tzinfo is None:

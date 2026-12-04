@@ -188,3 +188,17 @@ async def test_every_non_decision_answer_is_unavailable_and_not_retried(
 def test_auth_time_must_be_aware() -> None:
     with pytest.raises(ValueError, match="timezone-aware"):
         PepContext("alice", "s-1", "198.51.100.10", "pwd", datetime(2026, 11, 23, 8, 55))  # noqa: DTZ001
+
+
+async def test_s_6_13_request_id_goes_in_a_header_not_the_body() -> None:
+    import dataclasses  # noqa: PLC0415
+
+    recorder = Recorder(respond(decision()))
+    await client(recorder).decide(
+        dataclasses.replace(CTX, request_id="req-42"), "read", "document", "fin-042"
+    )
+    await client(recorder).decide(CTX, "read", "document", "fin-042")
+    with_id, without = recorder.requests
+    assert with_id.headers["X-Request-Id"] == "req-42"
+    assert "request_id" not in json.loads(with_id.content)["context"]
+    assert "X-Request-Id" not in without.headers

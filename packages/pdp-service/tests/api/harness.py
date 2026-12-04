@@ -1,6 +1,7 @@
 """A full PDP without Docker: seed files as the PIP, the in-memory risk store, the in-memory Kv, a fake audit
 writer and a settable clock. Every store can be swapped for a failing one."""
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address
@@ -16,11 +17,12 @@ from authz_core.policy.model import NamedCondition, Policy
 from authz_core.risk.memory_store import InMemoryRiskStateStore
 from authz_core.risk.ports import RiskStateStore
 from authz_pdp.adapters.kv import Kv, MemoryKv
-from authz_pdp.adapters.postgres.audit import AuditRecord
+from authz_pdp.adapters.postgres.audit import State, Submission
 from authz_pdp.application.caches import Caches, RateLimiter
 from authz_pdp.application.decision_service import PdpDecisionService
 from authz_pdp.application.policy_runtime import PolicyRuntime
 from authz_pdp.application.risk_service import RiskService
+from authz_pdp.audit.record import AuditRecord
 from authz_pdp.main import create_app
 from authz_pdp.seed.loader import read_seed
 from authz_pdp.settings import Env, Settings
@@ -75,7 +77,8 @@ class MutableSubjects(SeedSubjects):
 
 
 class FakeAudit:
-    """Collects records; ``fail_sync`` makes the synchronous write fail like a database outage."""
+    """The writer's contract without a task: queued records land at once, waited ones are written (or fail,
+    with ``fail_sync``) before ``submit`` returns. ``capacity`` bounds the queue like ``audit_queue_size``."""
 
     def __init__(self, *, fail_sync: bool = False, capacity: int = 10_000) -> None:
         self.sync: list[AuditRecord] = []
@@ -83,16 +86,21 @@ class FakeAudit:
         self.fail_sync = fail_sync
         self.capacity = capacity
 
-    async def write_now(self, record: AuditRecord) -> None:
+    def submit(self, record: AuditRecord, *, wait: bool) -> Submission:
+        sub = Submission(record, state=State.DONE)
+        if not wait and (len(self.queued) < self.capacity or record.decision == "DENY"):
+            self.queued.append(record)
+            return sub
+        sub.future = asyncio.get_running_loop().create_future()
         if self.fail_sync:
-            raise ConnectionError("audit database unreachable")
-        self.sync.append(record)
+            sub.future.set_exception(ConnectionError("audit database unreachable"))
+        else:
+            self.sync.append(record)
+            sub.future.set_result(None)
+        return sub
 
-    def enqueue(self, record: AuditRecord) -> bool:
-        if len(self.queued) >= self.capacity:
-            return False
-        self.queued.append(record)
-        return True
+    def replace(self, sub: Submission, record: AuditRecord) -> bool:
+        return False
 
     @property
     def records(self) -> list[AuditRecord]:
@@ -123,7 +131,7 @@ class Pdp:
         subjects: Any = None,
         resources: Any = None,
         devices: Any = None,
-        audit: FakeAudit | None = None,
+        audit: Any = None,
         release: CompiledRelease | None = None,
         no_release: bool = False,
         kv: Kv | None = None,

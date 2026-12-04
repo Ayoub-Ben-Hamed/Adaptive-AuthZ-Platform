@@ -14,6 +14,7 @@ from authz_core.model import AUTHORIZE_EXAMPLE, AuthorizationRequest, Decision
 from authz_pdp.api.errors import ApiError, ErrorCode, Problem, from_validation_error, problem_schema_examples
 from authz_pdp.application.caches import RateLimiter
 from authz_pdp.application.decision_service import DecisionService, IdempotencyConflictError
+from authz_pdp.audit.build import correlation_id
 from authz_pdp.security.pep import authenticate_pep
 
 log = structlog.get_logger(__name__)
@@ -117,14 +118,25 @@ async def authorize(
         str | None,
         Header(description="Optional; a retry with the same key and body within 60 s replays the decision"),
     ] = None,
+    x_request_id: Annotated[
+        str | None,
+        Header(
+            description="Optional correlation id, [A-Za-z0-9._-]{1,64}; generated (UUIDv7) when absent or "
+            "malformed, stored in the audit record and echoed in the response"
+        ),
+    ] = None,
 ) -> Decision:
     """Authenticate the PEP, validate, check the context against the PDP clock, then decide."""
     if idempotency_key is not None and not _IDEMPOTENCY_KEY.match(idempotency_key):
         raise ApiError(ErrorCode.INVALID_REQUEST, "Idempotency-Key must be 8 to 64 characters [A-Za-z0-9_-]")
     body.check_clock(clock())
     response.headers["Cache-Control"] = "no-store"  # a decision is for this request only (ttl_seconds 0)
+    correlation = correlation_id(x_request_id)
+    response.headers["X-Request-Id"] = correlation
     try:
-        return await service.decide(body, pep_id=pep_id, idempotency_key=idempotency_key)
+        return await service.decide(
+            body, pep_id=pep_id, idempotency_key=idempotency_key, correlation_id=correlation
+        )
     except IdempotencyConflictError as exc:
         raise ApiError(ErrorCode.IDEMPOTENCY_CONFLICT, str(exc)) from exc
 

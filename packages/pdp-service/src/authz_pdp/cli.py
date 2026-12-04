@@ -1,4 +1,4 @@
-"""Command line: ``authz-pdp serve | seed | openapi | policy-schema | fixtures | simulate``."""
+"""Command line: ``authz-pdp serve | seed | db-user | openapi | policy-schema | fixtures | simulate``."""
 
 import argparse
 import asyncio
@@ -15,7 +15,7 @@ from authz_pdp.settings import Settings, load_settings
 
 
 async def _seed(settings: Settings) -> None:
-    engine = create_engine(settings)
+    engine = create_engine(settings, owner=True)
     try:
         await load_seed(engine, settings.seed_dir)
     finally:
@@ -96,7 +96,10 @@ def main() -> None:
     serve = commands.add_parser("serve", help="run the PDP with uvicorn")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8080)
-    commands.add_parser("seed", help="validate and upsert the seed files")
+    commands.add_parser("seed", help="validate and upsert the seed files (as the owner)")
+    commands.add_parser(
+        "db-user", help="create the runtime login of AUTHZ_DATABASE_URL in role authz_runtime (as the owner)"
+    )
     export = commands.add_parser("openapi", help="write the OpenAPI document")
     export.add_argument("--out", type=Path, default=Path("docs/api/openapi.json"))
     schema = commands.add_parser("policy-schema", help="write the JSON Schema of the policy language")
@@ -131,6 +134,18 @@ def main() -> None:
         except SeedError as exc:
             print(f"seed failed: {exc}", file=sys.stderr)
             sys.exit(1)
+        return
+    if args.command == "db-user":
+        from authz_pdp.adapters.postgres.roles import RoleError, ensure_runtime_login  # noqa: PLC0415
+
+        try:
+            user = asyncio.run(
+                ensure_runtime_login(settings.owner_url(), settings.database_url.get_secret_value())
+            )
+        except RoleError as exc:
+            print(f"db-user failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(f"runtime login {user} is a member of authz_runtime")
         return
     from authz_pdp.main import create_app  # noqa: PLC0415
 

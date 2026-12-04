@@ -42,7 +42,8 @@ services:
     env_file: .env
     environment:
       # Service names instead of the localhost URLs in .env; environment wins over env_file.
-      AUTHZ_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-authz}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-authz}
+      AUTHZ_DATABASE_URL: postgresql+asyncpg://authz_app:${AUTHZ_APP_DB_PASSWORD:?set AUTHZ_APP_DB_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-authz}
+      AUTHZ_OWNER_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-authz}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-authz}
       AUTHZ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       AUTHZ_SEED_ON_STARTUP: "true"
     ports:
