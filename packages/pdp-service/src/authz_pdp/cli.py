@@ -83,6 +83,82 @@ async def _audit_retention(settings: Settings, keep_months: int, apply: bool) ->
         )
 
 
+def _scratch_url(settings: Settings, database: str) -> str:
+    from sqlalchemy.engine import make_url  # noqa: PLC0415
+
+    if not database.replace("_", "").isalnum():
+        raise SystemExit("--database must be letters, digits and underscores")
+    return make_url(settings.owner_url()).set(database=database).render_as_string(hide_password=False)
+
+
+async def _seed_synthetic(settings: Settings, database: str, rows: int, days: int, seed: int) -> None:
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    from alembic import command  # noqa: PLC0415
+    from alembic.config import Config  # noqa: PLC0415
+    from sqlalchemy import text  # noqa: PLC0415
+    from sqlalchemy.ext.asyncio import create_async_engine  # noqa: PLC0415
+
+    from authz_pdp.audit.synthetic import seed as seed_history  # noqa: PLC0415
+    from authz_pdp.settings import Env  # noqa: PLC0415
+
+    if settings.env is Env.PROD:
+        raise SystemExit("seed-synthetic refuses to run with AUTHZ_ENV=prod")
+    url = _scratch_url(settings, database)
+    admin = create_async_engine(settings.owner_url(), isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        if not await conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = :d"), {"d": database}):
+            await conn.exec_driver_sql(f'CREATE DATABASE "{database}"')
+    await admin.dispose()
+    config = Config(str(settings.alembic_ini))
+    config.set_main_option("sqlalchemy.url", url)
+    config.attributes["configure_logging"] = False
+    await asyncio.to_thread(command.upgrade, config, "head")
+    engine = create_async_engine(url)
+    try:
+        started = datetime.now(UTC)
+        loaded = await seed_history(
+            engine,
+            rows=rows,
+            end=started.replace(minute=0, second=0, microsecond=0),
+            days=days,
+            seed_value=seed,
+        )
+        took = (datetime.now(UTC) - started).total_seconds()
+    finally:
+        await engine.dispose()
+    span = f"{loaded.start:%Y-%m-%d %H:%M} to {loaded.end:%Y-%m-%d %H:%M} UTC"
+    print(f"{loaded.rows} rows from {span} in {took:.0f} s")
+
+
+async def _bench(settings: Settings, database: str, variants: list[str], out: Path) -> None:
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    from sqlalchemy import text  # noqa: PLC0415
+    from sqlalchemy.ext.asyncio import create_async_engine  # noqa: PLC0415
+
+    from authz_pdp.audit import bench  # noqa: PLC0415
+
+    engine = create_async_engine(_scratch_url(settings, database))
+    try:
+        async with engine.connect() as conn:
+            newest = await conn.scalar(text("SELECT max(decided_at) FROM decision_audit"))
+        end = (newest or datetime.now(UTC)).replace(minute=0, second=0, microsecond=0) + bench.HOUR
+        for variant in variants:
+            await bench.set_indexes(engine, present=variant != "v1")
+            print(f"## {variant}: sizes {await bench.sizes(engine)}")
+            timings = await bench.measure(engine, variant=variant, end=end, out=out)
+            print("| query | window | median ms | min ms |")
+            print("|---|---|---|---|")
+            for t in timings:
+                median = "timeout (60 s)" if t.median_ms is None else t.median_ms
+                fastest = "" if t.min_ms is None else t.min_ms
+                print(f"| {t.query} | {t.window} | {median} | {fastest} |")
+            print(f"insert rate: {await bench.insert_rate(engine)} rows/s")
+    finally:
+        await engine.dispose()
+
+
 def export_openapi(target: Path) -> None:
     """Write the OpenAPI document of the app; the drift test compares the committed file with it."""
     from authz_pdp.main import create_app  # noqa: PLC0415 - avoid importing FastAPI for other commands
@@ -154,6 +230,17 @@ def _parser() -> argparse.ArgumentParser:
         "--keep-months", type=int, default=None, help="default AUTHZ_AUDIT_RETENTION_MONTHS (13)"
     )
     keep.add_argument("--apply", action="store_true", help="drop; without it, only list")
+    syn = audit_commands.add_parser(
+        "seed-synthetic", help="synthetic history in a scratch database (as the owner)"
+    )
+    syn.add_argument("--database", default="authz_bench")
+    syn.add_argument("--rows", type=int, default=1_000_000)
+    syn.add_argument("--days", type=int, default=92)
+    syn.add_argument("--seed", type=int, default=42)
+    bench = audit_commands.add_parser("bench", help="time the dashboard queries per variant, save the plans")
+    bench.add_argument("--database", default="authz_bench")
+    bench.add_argument("--variants", default="v1,v2", help="v1 primary keys only, v2 migration indexes")
+    bench.add_argument("--out", type=Path, default=Path("bench-out"))
     export = commands.add_parser("openapi", help="write the OpenAPI document")
     export.add_argument("--out", type=Path, default=Path("docs/api/openapi.json"))
     schema = commands.add_parser("policy-schema", help="write the JSON Schema of the policy language")
@@ -209,6 +296,12 @@ def main() -> None:
     if args.command == "audit":
         if args.audit_command == "verify":
             sys.exit(0 if asyncio.run(_audit_verify(settings)) else 1)
+        if args.audit_command == "seed-synthetic":
+            asyncio.run(_seed_synthetic(settings, args.database, args.rows, args.days, args.seed))
+            return
+        if args.audit_command == "bench":
+            asyncio.run(_bench(settings, args.database, args.variants.split(","), args.out))
+            return
         months = args.keep_months or settings.audit_retention_months
         asyncio.run(_audit_retention(settings, months, args.apply))
         return

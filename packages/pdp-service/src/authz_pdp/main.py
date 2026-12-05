@@ -13,6 +13,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
+from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
@@ -43,6 +44,7 @@ from authz_pdp.application.policy_runtime import PolicyRuntime
 from authz_pdp.application.policy_service import PolicyService
 from authz_pdp.application.risk_service import RiskService
 from authz_pdp.audit.partitions import maintain
+from authz_pdp.dashboard import routes as dashboard_routes
 from authz_pdp.logs import configure_logging
 from authz_pdp.security.pep import parse_pep_keys
 from authz_pdp.seed.loader import load_seed, read_seed
@@ -237,6 +239,11 @@ def create_app(
     app.include_router(risk.router)
     app.include_router(health.router)
     app.include_router(audit_api.router)
+    app.include_router(dashboard_routes.router)
+    # CSS, the chart script and the vendored Chart.js only: no data, so no login needed to fetch them.
+    app.mount(
+        "/dashboard/static", StaticFiles(directory=dashboard_routes.STATIC_DIR), name="dashboard-static"
+    )
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]
     return app
 

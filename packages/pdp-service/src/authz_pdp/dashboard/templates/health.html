@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Audit health{% endblock %}
+{% block body %}
+<div class="head"><h1>Audit health</h1>
+<p class="muted">Each PDP process writes one hash chain numbered 1, 2, 3. A gap is a lost record; a writer without a clean stop may have lost what it still held in memory. <code>authz-pdp audit verify</code> also rebuilds every hash.</p></div>
+<section class="tiles">
+  <div class="tile"><div class="label">Default partition rows</div>
+    <div class="value status {{ 'good' if report.default_partition_rows == 0 else 'critical' }}"><span class="dot" aria-hidden="true"></span>{{ report.default_partition_rows }}</div>
+    <div class="sub muted">rows for a month without its partition</div></div>
+  <div class="tile"><div class="label">This writer: queued</div><div class="value">{{ writer.pending }}</div><div class="sub muted">{{ (writer.fill() * 100)|round(1) }} % of the queue</div></div>
+  <div class="tile"><div class="label">This writer: lost</div>
+    <div class="value status {{ 'good' if writer.stats.lost == 0 else 'critical' }}"><span class="dot" aria-hidden="true"></span>{{ writer.stats.lost }}</div>
+    <div class="sub muted">{{ writer.stats.failed_batches }} failed batches, {{ writer.stats.sync_fallbacks }} waited because the queue was full</div></div>
+</section>
+<section class="card">
+  <h2>Writers</h2>
+  <table class="num"><thead><tr><th>Writer</th><th>Started</th><th>Stopped</th><th>Rows</th><th>Sequence</th><th>Gaps</th><th>State</th></tr></thead><tbody>
+  {% for w in report.writers %}
+  <tr><td class="mono">{{ w.writer_id }}</td><td>{{ w.started_at or "unknown" }}</td><td>{{ w.stopped_at or ("running" if w.writer_id == writer.writer_id|string else "no clean stop") }}</td>
+    <td>{{ w.rows }}</td><td>{{ w.first_seq }}..{{ w.last_seq }}{% if w.anchored_seq %} (anchored {{ w.anchored_seq }}){% endif %}</td>
+    <td>{% for g in w.gaps %}{{ g[0] }}..{{ g[1] }} {% else %}none{% endfor %}</td>
+    <td>{% if w.gaps %}<span class="status critical"><span class="dot" aria-hidden="true"></span>records missing</span>
+        {% elif w.stopped_at is none and w.writer_id != writer.writer_id|string %}<span class="status warning"><span class="dot" aria-hidden="true"></span>tail unknown</span>
+        {% else %}<span class="status good"><span class="dot" aria-hidden="true"></span>intact</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No audit record yet.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

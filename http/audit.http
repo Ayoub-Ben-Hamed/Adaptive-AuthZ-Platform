@@ -1,0 +1,55 @@
+# Audit API (Module 6). Auditor or admin, HTTP Basic: set @password to AUTHZ_AUDITOR_PASSWORD from your .env
+# (never commit it). The dashboard is the same data in a browser: http://localhost:8090/dashboard
+# Expected outputs: docs/modules/06-audit-dashboard/verification.md
+@base = http://localhost:8090/api/v1/audit
+@user = auditor
+@password = change-me
+@from = 2026-12-05T00:00:00Z
+@to = 2026-12-06T00:00:00Z
+
+### Decisions in a window, newest first (50 per page; pass next_cursor as cursor for the next page)
+GET {{base}}/decisions?from={{from}}&to={{to}}&limit=20
+Authorization: Basic {{user}} {{password}}
+
+### Only the denials of one user
+GET {{base}}/decisions?from={{from}}&to={{to}}&subject_id=bob&decision=DENY
+Authorization: Basic {{user}} {{password}}
+
+### Find the decision behind a demo log line by its request id (X-Request-Id)
+GET {{base}}/decisions?from={{from}}&to={{to}}&correlation_id=PASTE-REQUEST-ID
+Authorization: Basic {{user}} {{password}}
+
+### One decision: fact columns and detail (replace the id with one from the list)
+GET {{base}}/decisions/PASTE-DECISION-ID
+Authorization: Basic {{user}} {{password}}
+
+### Why it happened
+GET {{base}}/decisions/PASTE-DECISION-ID/explanation
+Authorization: Basic {{user}} {{password}}
+
+### Q1 decisions over time by outcome, hourly
+GET {{base}}/stats/decisions_over_time?from={{from}}&to={{to}}&bucket_seconds=3600
+Authorization: Basic {{user}} {{password}}
+
+### Q4 step-up success rate
+GET {{base}}/stats/step_up_success?from={{from}}&to={{to}}
+Authorization: Basic {{user}} {{password}}
+
+### Q8 users with sudden deny spikes (last hour before "to" against the 24 before)
+GET {{base}}/stats/deny_spikes?from={{from}}&to={{to}}
+Authorization: Basic {{user}} {{password}}
+
+### Q14 every writer's chain and the default partition
+GET {{base}}/stats/audit_health
+Authorization: Basic {{user}} {{password}}
+
+### This PDP's writer: queue, retries, losses (should be 0)
+GET {{base}}/health
+Authorization: Basic {{user}} {{password}}
+
+### Refused: unknown parameter (400 UNKNOWN_ATTRIBUTE)
+GET {{base}}/decisions?colour=red
+Authorization: Basic {{user}} {{password}}
+
+### Refused: no credentials (401 with a Basic challenge)
+GET {{base}}/decisions

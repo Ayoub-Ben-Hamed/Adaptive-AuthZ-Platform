@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Audit dashboard{% endblock %} | Adaptive AuthZ</title>
+  <link rel="stylesheet" href="/dashboard/static/dashboard.css">
+  <script src="/dashboard/static/vendor/chart-4.6.1.umd.min.js" defer></script>
+  <script src="/dashboard/static/dashboard.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>Adaptive AuthZ <span class="muted">audit</span></div>
+  <nav aria-label="Dashboard">
+    <a href="/dashboard" {% if page == "overview" %}aria-current="page"{% endif %}>Overview</a>
+    <a href="/dashboard/decisions" {% if page == "decisions" %}aria-current="page"{% endif %}>Decisions</a>
+    <a href="/dashboard/users" {% if page == "users" %}aria-current="page"{% endif %}>Users</a>
+    <a href="/dashboard/health" {% if page == "health" %}aria-current="page"{% endif %}>Audit health</a>
+  </nav>
+  <div class="who muted">{{ user }}</div>
+</header>
+<main>
+{% block body %}{% endblock %}
+</main>
+<footer class="muted">Read-only. Every view is itself logged (<code>audit_viewed</code>). Times are UTC.</footer>
+</body>
+</html>
