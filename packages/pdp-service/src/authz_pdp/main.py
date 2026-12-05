@@ -33,6 +33,7 @@ from authz_pdp.adapters.postgres.repositories import (
 )
 from authz_pdp.adapters.redis.risk_store import RedisRiskStateStore
 from authz_pdp.api import admin, authorize, events, health, risk
+from authz_pdp.api import audit as audit_api
 from authz_pdp.api.body_limit import BodyLimitMiddleware
 from authz_pdp.api.errors import install_error_handlers
 from authz_pdp.application.caches import Caches, RateLimiter
@@ -235,6 +236,7 @@ def create_app(
     app.include_router(events.router)
     app.include_router(risk.router)
     app.include_router(health.router)
+    app.include_router(audit_api.router)
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]
     return app
 
@@ -252,6 +254,7 @@ def _openapi(app: FastAPI) -> dict[str, Any]:
         schemas[model.__name__] = schema
     doc["components"]["securitySchemes"] = {
         "adminBasic": {"type": "http", "scheme": "basic"},
+        "readerBasic": {"type": "http", "scheme": "basic", "description": "Auditor or admin"},
         "producerKey": {"type": "apiKey", "in": "header", "name": "X-Api-Key"},
         "pepKey": {"type": "apiKey", "in": "header", "name": "X-Api-Key", "description": "One key per PEP"},
     }
@@ -259,6 +262,9 @@ def _openapi(app: FastAPI) -> dict[str, Any]:
         if path.startswith("/api/v1/admin"):
             for operation in operations.values():
                 operation["security"] = [{"adminBasic": []}]
+        if path.startswith("/api/v1/audit"):
+            for operation in operations.values():
+                operation["security"] = [{"readerBasic": []}]
         if path == "/api/v1/events":
             for operation in operations.values():
                 operation["security"] = [{"producerKey": []}]

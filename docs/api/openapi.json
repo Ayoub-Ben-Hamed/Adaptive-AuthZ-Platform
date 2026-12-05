@@ -589,6 +589,36 @@
         "title": "Decision",
         "type": "object"
       },
+      "DecisionPage": {
+        "description": "A page of decisions, newest first; pass ``next_cursor`` as ``cursor`` for the next page.",
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DecisionPage",
+        "type": "object"
+      },
       "Effect": {
         "description": "Final decision returned to the PEP.",
         "enum": [
@@ -2015,6 +2045,36 @@
         "title": "ScenarioInfo",
         "type": "object"
       },
+      "StatsOut": {
+        "description": "One aggregation: its name, the window it ran on, and its rows.",
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "start",
+          "end",
+          "result"
+        ],
+        "title": "StatsOut",
+        "type": "object"
+      },
       "Step": {
         "additionalProperties": false,
         "description": "Events at (or before) ``at``, then the expectations assessed at ``at``.",
@@ -2475,6 +2535,78 @@
         ],
         "title": "WriteOut",
         "type": "object"
+      },
+      "WriterHealth": {
+        "description": "This process's audit writer.",
+        "properties": {
+          "failed_batches": {
+            "title": "Failed Batches",
+            "type": "integer"
+          },
+          "failed_waits": {
+            "title": "Failed Waits",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_seq": {
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "queue_fill": {
+            "title": "Queue Fill",
+            "type": "number"
+          },
+          "sync_fallbacks": {
+            "title": "Sync Fallbacks",
+            "type": "integer"
+          },
+          "waited": {
+            "title": "Waited",
+            "type": "integer"
+          },
+          "writer_id": {
+            "format": "uuid",
+            "title": "Writer Id",
+            "type": "string"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "writer_id",
+          "last_seq",
+          "pending",
+          "queue_fill",
+          "written",
+          "failed_batches",
+          "waited",
+          "sync_fallbacks",
+          "failed_waits",
+          "lost",
+          "last_error"
+        ],
+        "title": "WriterHealth",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2492,6 +2624,11 @@
         "in": "header",
         "name": "X-Api-Key",
         "type": "apiKey"
+      },
+      "readerBasic": {
+        "description": "Auditor or admin",
+        "scheme": "basic",
+        "type": "http"
       }
     }
   },
@@ -4951,6 +5088,340 @@
         "summary": "Run Scenario",
         "tags": [
           "risk"
+        ]
+      }
+    },
+    "/api/v1/audit/decisions": {
+      "get": {
+        "description": "Filtered decisions in a window (default the last 24 h), keyset-paginated.",
+        "operationId": "decisions_api_v1_audit_decisions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown or invalid parameter, bad cursor, window over 93 days"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Auditor or admin credentials required"
+          }
+        },
+        "security": [
+          {
+            "readerBasic": []
+          }
+        ],
+        "summary": "Find decisions",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/audit/decisions/{decision_id}": {
+      "get": {
+        "description": "The fact row and the detail of one decision.",
+        "operationId": "decision_api_v1_audit_decisions__decision_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Decision Api V1 Audit Decisions  Decision Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown or invalid parameter, bad cursor, window over 93 days"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Auditor or admin credentials required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "readerBasic": []
+          }
+        ],
+        "summary": "One decision",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/audit/decisions/{decision_id}/explanation": {
+      "get": {
+        "description": "A readable account from request to answer; a cache hit is explained with its origin's inputs.",
+        "operationId": "explanation_api_v1_audit_decisions__decision_id__explanation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Explanation Api V1 Audit Decisions  Decision Id  Explanation Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown or invalid parameter, bad cursor, window over 93 days"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Auditor or admin credentials required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "readerBasic": []
+          }
+        ],
+        "summary": "Why this decision happened",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/audit/health": {
+      "get": {
+        "description": "Counters of the in-process writer; chain gaps across writers are ``stats/audit_health``.",
+        "operationId": "writer_health_api_v1_audit_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriterHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown or invalid parameter, bad cursor, window over 93 days"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Auditor or admin credentials required"
+          }
+        },
+        "security": [
+          {
+            "readerBasic": []
+          }
+        ],
+        "summary": "This PDP's audit writer",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/audit/stats/{name}": {
+      "get": {
+        "description": "Q1 to Q14 by name (``decisions_over_time``, ``deny_spikes``, ``audit_health``...).",
+        "operationId": "stats_api_v1_audit_stats__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unknown or invalid parameter, bad cursor, window over 93 days"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Auditor or admin credentials required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "readerBasic": []
+          }
+        ],
+        "summary": "One aggregation",
+        "tags": [
+          "audit"
         ]
       }
     },

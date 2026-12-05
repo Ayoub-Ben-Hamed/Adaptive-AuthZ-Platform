@@ -154,11 +154,14 @@ def from_validation_error(exc: ValidationError, prefix: str = "") -> ApiError:
         if any(e["type"] == "extra_forbidden" for e in raw)
         else ErrorCode.INVALID_REQUEST
     )
-    detail = (
-        "properties not allowed in the request (attributes come from the PIP)"
-        if code is ErrorCode.UNKNOWN_ATTRIBUTE
-        else "the request does not match the schema"
-    )
+    if prefix == "query":
+        detail = (
+            "unknown query parameter" if code is ErrorCode.UNKNOWN_ATTRIBUTE else "invalid query parameter"
+        )
+    elif code is ErrorCode.UNKNOWN_ATTRIBUTE:
+        detail = "properties not allowed in the request (attributes come from the PIP)"
+    else:
+        detail = "the request does not match the schema"
     return ApiError(code, detail, fields)
 
 

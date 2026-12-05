@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     redis_timeout_seconds: float = Field(default=0.05, gt=0, le=5)
     admin_user: str | None = None
     admin_password: SecretStr | None = None
+    auditor_user: str | None = None
+    auditor_password: SecretStr | None = None
     policy_reload_seconds: float = Field(default=5.0, gt=0)
     event_producer_api_key: SecretStr | None = None
     risk_medium: int = 30
