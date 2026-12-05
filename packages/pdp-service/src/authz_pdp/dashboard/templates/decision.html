@@ -4,7 +4,7 @@
 <div class="head">
   <h1><span class="status {{ fact.decision|outcome }}"><span class="dot" aria-hidden="true"></span>{{ fact.decision }}</span> <span class="muted mono">{{ fact.decision_id }}</span></h1>
   <p class="lead">{{ story.summary }}</p>
-  <p class="muted">{{ fact.decided_at }} &middot; correlation <span class="mono">{{ fact.correlation_id }}</span> &middot; record {{ fact.seq }} of writer <span class="mono">{{ fact.writer_id }}</span></p>
+  <p class="muted">{{ fact.decided_at|when }} UTC &middot; correlation <span class="mono">{{ fact.correlation_id }}</span> &middot; record {{ fact.seq }} of writer <span class="mono">{{ fact.writer_id }}</span></p>
 </div>
 <ol class="story">
 {% for step in story.steps %}

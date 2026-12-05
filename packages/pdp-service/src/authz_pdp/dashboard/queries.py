@@ -209,9 +209,13 @@ async def step_up_success(conn: AsyncConnection, f: Filters) -> list[dict[str, A
     return await _rows(conn, sql, params | {"gap": STEP_UP_WINDOW})
 
 
-async def risk_per_resource(conn: AsyncConnection, f: Filters, *, limit: int = 10) -> list[dict[str, Any]]:
+async def risk_per_resource(
+    conn: AsyncConnection, f: Filters, *, limit: int = 10, min_decisions: int = 1
+) -> list[dict[str, Any]]:
     """Q5: mean and max risk score per resource. ``avg`` skips NULL, so decisions without a score (risk
-    unavailable, attributes unavailable) are counted apart instead of pulling the mean to 0."""
+    unavailable, attributes unavailable) are counted apart instead of pulling the mean to 0.
+    ``min_decisions`` drops resources seen too rarely: on real traffic the top of an unfiltered list is
+    resources decided once at a high score, a mean of one sample."""
     where, params = f.where()
     sql = f"""
         SELECT resource_type, resource_id,
@@ -221,10 +225,11 @@ async def risk_per_resource(conn: AsyncConnection, f: Filters, *, limit: int = 1
                count(*) - count(risk_score) AS unscored
         FROM decision_audit WHERE {where}
         GROUP BY resource_type, resource_id
+        HAVING count(*) >= :min_decisions
         ORDER BY avg_score DESC NULLS LAST, count(*) DESC, resource_type, resource_id
         LIMIT :limit
     """  # noqa: S608
-    return await _rows(conn, sql, params | {"limit": limit})
+    return await _rows(conn, sql, params | {"limit": limit, "min_decisions": min_decisions})
 
 
 async def risk_rules(conn: AsyncConnection, f: Filters) -> list[dict[str, Any]]:

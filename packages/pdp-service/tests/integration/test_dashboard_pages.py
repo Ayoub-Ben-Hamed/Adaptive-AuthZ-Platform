@@ -23,6 +23,7 @@ from .conftest import as_app, own_database
 CLOCK = datetime(2026, 11, 2, 23, 40, tzinfo=UTC)  # the 24 h range ends at 2026-11-03 00:00
 AUDITOR = {"Authorization": "Basic " + base64.b64encode(b"auditor:auditor-password").decode()}
 HOSTILE = "<script>alert(1)</script>"
+Client = tuple[httpx.AsyncClient, str]
 
 
 @pytest.fixture(scope="module")
@@ -104,3 +105,12 @@ async def test_health_page_shows_the_chain(client: tuple[httpx.AsyncClient, str]
     html = (await c.get("/dashboard/health", headers=AUDITOR)).text
     assert "intact" in html
     assert "records missing" not in html
+
+
+async def test_policy_links_filter_the_decision_list(client: Client) -> None:
+    c, _ = client
+    overview = (await c.get("/dashboard?range=24h", headers=AUDITOR)).text
+    assert "/dashboard/decisions?range=24h&policy=G6" in overview
+    listed = (await c.get("/dashboard/decisions?range=24h&policy=B1", headers=AUDITOR)).text
+    assert listed.count("ops-console-prod") == 1  # only erin's break-glass grant applied B1
+    assert "2026-11-02 05:00:00" in listed  # readable time, not ISO with microseconds

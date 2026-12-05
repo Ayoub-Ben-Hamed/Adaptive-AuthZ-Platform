@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, and_, or_, select, text, tuple_
+from sqlalchemy import Select, and_, any_, literal, or_, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from authz_pdp.adapters.postgres.tables import decision_audit, decision_audit_detail
@@ -88,10 +88,14 @@ def _filtered(f: DecisionFilters) -> Select[Any]:
         if value is not None:
             query = query.where(column == value)
     if f.reason is not None:
-        query = query.where(a.reasons.contains([f.reason]))
+        # ``value = ANY(array)``: the generic ARRAY type of tables.py has no ``@>`` operator.
+        query = query.where(literal(f.reason) == any_(a.reasons))
     if f.policy is not None:
         query = query.where(
-            or_(a.applicable_policies.contains([f.policy]), a.matched_policies.contains([f.policy]))
+            or_(
+                literal(f.policy) == any_(a.applicable_policies),
+                literal(f.policy) == any_(a.matched_policies),
+            )
         )
     return query
 

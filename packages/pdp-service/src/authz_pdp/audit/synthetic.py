@@ -150,10 +150,28 @@ class Generator:
             },
             "attributes_used": {"subject.id": subject, "resource.sensitivity": sensitivity},
             "policies": [
-                {"policy": p, "outcome": "PERMIT" if i == 0 else "NOT_APPLICABLE"}
+                {
+                    "policy": f"{p.lower()}-synthetic@1",
+                    "tier": "GUARDRAIL" if p.startswith("G") else "STANDARD",
+                    "outcome": "PERMIT" if i == 0 and policy_result == "PERMIT" else "NOT_APPLICABLE",
+                    "truth": "TRUE" if i == 0 else "FALSE",
+                    "error": None,
+                    "leaves": [
+                        {
+                            "expr": "resource.sensitivity eq " + sensitivity,
+                            "truth": "TRUE",
+                            "values": {"resource.sensitivity": sensitivity},
+                        }
+                    ],
+                }
                 for i, p in enumerate(policies)
             ],
-            "risk": {"score": score, "rules": [{"rule": x, "points": 10} for x in rules]},
+            "risk": {
+                "available": score is not None,
+                "score": score,
+                "level": level,
+                "rules": [{"rule": x, "points": 10, "reason": f"{x} fired (synthetic)"} for x in rules],
+            },
             "cache": "hit" if cache_hit else "not cacheable",
         }
         return {"fact": fact, "detail": detail}

@@ -91,3 +91,9 @@ def test_filters_refuse_open_or_huge_windows() -> None:
         q.Filters(WINDOW.end, WINDOW.start)
     with pytest.raises(ValueError, match="93 days"):
         q.Filters(WINDOW.start, WINDOW.start + timedelta(days=94))
+
+
+async def test_risk_per_resource_can_require_a_minimum_sample(conn: AsyncConnection) -> None:
+    rows = await q.risk_per_resource(conn, WINDOW, min_decisions=10)
+    # fin-900 has 13 decisions in the window, fin-042 15; the other resources 3 to 5.
+    assert [r["resource_id"] for r in rows] == ["fin-900", "fin-042"]

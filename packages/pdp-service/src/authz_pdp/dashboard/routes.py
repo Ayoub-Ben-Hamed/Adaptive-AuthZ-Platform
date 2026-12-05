@@ -53,6 +53,11 @@ def _seconds(value: float | None) -> str:
     return "n/a" if value is None else f"{value / 60:.1f} min" if value >= 120 else f"{value:.0f} s"
 
 
+def _when(value: str | None) -> str:
+    """ISO time from the store as ``2026-12-05 12:05:01`` (UTC, seconds)."""
+    return "" if not value else value.replace("T", " ")[:19]
+
+
 def _bucket(value: timedelta) -> str:
     hours = value.total_seconds() / 3600
     return "day" if hours == 24 else "hour" if hours == 1 else f"{hours:.0f} hours"
@@ -64,6 +69,7 @@ env.filters |= {
     "seconds": _seconds,
     "bucket": _bucket,
     "outcome": {"ALLOW": "good", "STEP_UP": "warning", "DENY": "critical"}.get,
+    "when": _when,
 }
 
 
@@ -136,7 +142,20 @@ def _kpis(
     }
 
 
-async def _overview_data(conn: AsyncConnection, chosen: Range, f: q.Filters) -> dict[str, Any]:
+MIN_RISK_SAMPLE = 20
+
+
+def _chain_state(health: dict[str, Any], running: str) -> tuple[str, str]:
+    """(status class, label) of the overview tile, the same judgement as the health page: a gap or rows
+    in the default partition are broken; a stopped writer without a clean-stop mark is a warning."""
+    if health["default_partition_rows"] or any(w["gaps"] for w in health["writers"]):
+        return "critical", "Broken"
+    if any(w["stopped_at"] is None and w["writer_id"] != running for w in health["writers"]):
+        return "warning", "Check"
+    return "good", "Intact"
+
+
+async def _overview_data(conn: AsyncConnection, chosen: Range, f: q.Filters, running: str) -> dict[str, Any]:
     over_time = await q.decisions_over_time(conn, f, chosen.bucket)
     step_up = await q.step_up_success(conn, f)
     latency = await q.latency_percentiles(conn, f, chosen.bucket)
@@ -144,7 +163,8 @@ async def _overview_data(conn: AsyncConnection, chosen: Range, f: q.Filters) -> 
     health = await q.audit_health(conn)
     return {
         "kpis": _kpis(over_time, step_up, latency, cache),
-        "chain_ok": all(not w["gaps"] for w in health["writers"]) and not health["default_partition_rows"],
+        "chain": _chain_state(health, running),
+        "min_risk_sample": MIN_RISK_SAMPLE,
         "charts": {
             "decisions": over_time,
             "risk_levels": await q.risk_levels_over_time(conn, f, chosen.bucket),
@@ -155,7 +175,7 @@ async def _overview_data(conn: AsyncConnection, chosen: Range, f: q.Filters) -> 
         "policies": await q.deny_rate_per_policy(conn, f),
         "users": await q.top_denied(conn, f, by="subject"),
         "resources": await q.top_denied(conn, f, by="resource"),
-        "risk": await q.risk_per_resource(conn, f),
+        "risk": await q.risk_per_resource(conn, f, min_decisions=MIN_RISK_SAMPLE),
         "failures": await q.failure_reasons(conn, f, chosen.bucket),
         "break_glass": await q.break_glass(conn, f, limit=10),
     }
@@ -172,7 +192,7 @@ async def overview(
     chosen, f = _window(request, range_key, pep_id)
     log.info("audit_viewed", user=user, view="dashboard", range=chosen.key, pep_id=pep_id)
     async with reading(_engine(request)) as conn:
-        data = await _overview_data(conn, chosen, f)
+        data = await _overview_data(conn, chosen, f, str(request.app.state.audit.writer_id))
     return _render(
         "overview.html", page="overview", chosen=chosen, window=f, pep_id=pep_id, user=user, **data
     )
@@ -201,6 +221,7 @@ async def decisions(  # noqa: PLR0917 (one query parameter per filter, as FastAP
     decision: Effect | None = None,
     subject_id: Id | None = None,
     resource_type: ResourceType | None = None,
+    policy: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$")] = None,
     cursor: Annotated[str | None, Query(max_length=256)] = None,
 ) -> HTMLResponse:
     """The decision list: filters in a GET form, 50 per page, newest first, keyset pagination."""
@@ -217,7 +238,8 @@ async def decisions(  # noqa: PLR0917 (one query parameter per filter, as FastAP
         after = None
     log.info("audit_viewed", user=user, view="dashboard/decisions", subject_id=subject_id)
     async with reading(_engine(request)) as conn:
-        items, nxt = await page(conn, DecisionFilters(window, subject_id=subject_id), limit=50, after=after)
+        filters = DecisionFilters(window, subject_id=subject_id, policy=policy)
+        items, nxt = await page(conn, filters, limit=50, after=after)
     return _render(
         "decisions.html",
         page="decisions",
@@ -229,6 +251,7 @@ async def decisions(  # noqa: PLR0917 (one query parameter per filter, as FastAP
             "decision": decision.value if decision else "",
             "subject_id": subject_id or "",
             "resource_type": resource_type.value if resource_type else "",
+            "policy": policy or "",
         },
         effects=[e.value for e in Effect],
         types=[t.value for t in ResourceType],

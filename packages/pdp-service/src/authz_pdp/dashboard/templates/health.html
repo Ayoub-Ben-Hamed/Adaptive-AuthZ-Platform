@@ -16,7 +16,7 @@
   <h2>Writers</h2>
   <table class="num"><thead><tr><th>Writer</th><th>Started</th><th>Stopped</th><th>Rows</th><th>Sequence</th><th>Gaps</th><th>State</th></tr></thead><tbody>
   {% for w in report.writers %}
-  <tr><td class="mono">{{ w.writer_id }}</td><td>{{ w.started_at or "unknown" }}</td><td>{{ w.stopped_at or ("running" if w.writer_id == writer.writer_id|string else "no clean stop") }}</td>
+  <tr><td class="mono">{{ w.writer_id }}</td><td>{{ (w.started_at|when) or "unknown" }}</td><td>{{ (w.stopped_at|when) or ("running" if w.writer_id == writer.writer_id|string else "no clean stop") }}</td>
     <td>{{ w.rows }}</td><td>{{ w.first_seq }}..{{ w.last_seq }}{% if w.anchored_seq %} (anchored {{ w.anchored_seq }}){% endif %}</td>
     <td>{% for g in w.gaps %}{{ g[0] }}..{{ g[1] }} {% else %}none{% endfor %}</td>
     <td>{% if w.gaps %}<span class="status critical"><span class="dot" aria-hidden="true"></span>records missing</span>

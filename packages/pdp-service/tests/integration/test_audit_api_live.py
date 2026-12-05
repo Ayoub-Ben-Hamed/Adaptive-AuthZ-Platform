@@ -123,4 +123,12 @@ async def test_s_6_18_keyset_pages_cover_every_row_once_while_rows_arrive(
             if cursor is None:
                 break
         assert sorted(seen) == sorted(str(r.decision_id) for r in rows)
+        window = "from=2026-11-02T00:00:00Z&to=2026-11-03T00:00:00Z"
+        by_reason = await client.get(
+            f"/api/v1/audit/decisions?{window}&reason=RISK_UNAVAILABLE", headers=AUDITOR
+        )
+        assert by_reason.status_code == 200, by_reason.text
+        assert len(by_reason.json()["items"]) == 2  # G12
+        by_policy = (await client.get(f"/api/v1/audit/decisions?{window}&policy=B1", headers=AUDITOR)).json()
+        assert [i["subject_id"] for i in by_policy["items"]] == ["erin"]  # G10
     await runtime.dispose()

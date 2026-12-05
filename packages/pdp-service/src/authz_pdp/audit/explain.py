@@ -1,6 +1,9 @@
 """Explain one decision from its audit record (plan 4.6). Pure: the record is the whole input, so the
 explanation is the same tomorrow, after a policy change, as it was when the decision was made.
 
+Fact columns are guaranteed by the schema; the detail is read with defaults everywhere, because records
+are immutable for 13 months and must still explain after the detail's shape evolves.
+
 A cache hit carries no trace; the caller passes the record of the decision that filled the cache
 (``origin``), whose inputs are the same by construction of the cache key.
 """
@@ -67,12 +70,13 @@ def _policies(fact: Mapping[str, Any], detail: Mapping[str, Any]) -> list[str]:
     lines = []
     for p in policies:
         lines.append(
-            f"{p['policy']} ({p['tier']}): {p['outcome']}"
+            f"{p.get('policy', '?')} ({p.get('tier', 'tier not recorded')}): {p.get('outcome', '?')}"
             + (f", error {p['error']}" if p.get("error") else "")
         )
         for leaf in p.get("leaves", []):
-            values = ", ".join(f"{k} = {v}" for k, v in leaf["values"].items())
-            lines.append(f"  {leaf['expr']}: {leaf['truth']}" + (f" ({values})" if values else ""))
+            values = ", ".join(f"{k} = {v}" for k, v in leaf.get("values", {}).items())
+            truth = leaf.get("truth", "?")
+            lines.append(f"  {leaf.get('expr', '?')}: {truth}" + (f" ({values})" if values else ""))
     return lines
 
 
@@ -80,9 +84,10 @@ def _combining(fact: Mapping[str, Any], detail: Mapping[str, Any]) -> list[str]:
     c = detail.get("combining")
     if not c:
         return [f"Policy result {fact['policy_result']}."]
+    matched = c.get("matched") or []
     lines = [
-        f"Tier {c['tier'] or 'none'} decided {c['result']}"
-        + (f", matched {', '.join(c['matched'])}" if c["matched"] else "")
+        f"Tier {c.get('tier') or 'none'} decided {c.get('result', fact['policy_result'])}"
+        + (f", matched {', '.join(matched)}" if matched else "")
         + "."
     ]
     for o in c.get("obligations", []):
@@ -94,14 +99,18 @@ def _combining(fact: Mapping[str, Any], detail: Mapping[str, Any]) -> list[str]:
 
 def _risk(detail: Mapping[str, Any]) -> list[str]:
     r = detail.get("risk", {})
-    if not r.get("rules"):
+    if r.get("score") is None and not r.get("rules"):
         return ["Not assessed (risk store unavailable or the pipeline stopped before it)."]
-    lines = [
-        f"Score {r['score']} ({r['level']}); after a step-up it would be "
-        f"{r['projected_score']} ({r['projected_level']})."
-    ]
-    for rule in sorted(r["rules"], key=lambda x: -x["points"]):
-        lines.append(f"{rule['rule']} +{rule['points']}: {rule['reason']}")
+    lines = [f"Score {r.get('score', '?')} ({r.get('level', '?')})."]
+    if "projected_score" in r:
+        lines[0] = lines[0][:-1] + (
+            f"; after a step-up it would be {r['projected_score']} ({r.get('projected_level', '?')})."
+        )
+    if not r.get("rules"):
+        lines.append("No rule added points.")
+    for rule in sorted(r.get("rules", []), key=lambda x: -int(x.get("points", 0))):
+        reason = rule.get("reason", "reason not recorded")
+        lines.append(f"{rule.get('rule', '?')} +{rule.get('points', 0)}: {reason}")
     return lines
 
 
@@ -118,8 +127,9 @@ def _matrix(fact: Mapping[str, Any], detail: Mapping[str, Any]) -> list[str]:
     replaced = detail.get("replaced")
     if replaced:
         lines.append(
-            f"The pipeline had decided {replaced['decision']} ({_reasons(replaced['reasons'])}); the answer "
-            f"became {fact['decision']} before it was returned."
+            f"The pipeline had decided {replaced.get('decision', '?')} "
+            f"({_reasons(replaced.get('reasons', []))}); the answer became {fact['decision']} before it "
+            "was returned."
         )
     return lines
 

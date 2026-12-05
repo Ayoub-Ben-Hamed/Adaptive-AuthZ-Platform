@@ -131,3 +131,36 @@ async def test_explanation_of_a_cache_hit_uses_its_origin() -> None:
     assert any(line.startswith("subject.") for line in attributes[1:])
     alone = explain(*stored(hit, 2))
     assert "no longer in the audit" in alone["steps"][1]["lines"][0]
+
+
+def test_explanation_survives_a_detail_of_another_shape() -> None:
+    """Records live 13 months: an older or partial detail must still explain, not raise (found in the
+    browser on synthetic records whose policy trace had no tier)."""
+    fact = {
+        "decision_id": str(uuid.uuid7()),
+        "decision": "DENY",
+        "reasons": ["POLICY_DENY"],
+        "policy_result": "DENY",
+        "subject_id": "alice",
+        "action": "read",
+        "resource_type": "document",
+        "resource_id": "fin-042",
+        "pep_id": "demo-app",
+        "session_id": "s-1",
+        "latency_ms": 1.0,
+        "correlation_id": "r",
+        "writer_id": str(uuid.uuid7()),
+        "seq": 1,
+    }
+    details: tuple[dict[str, Any], ...] = (
+        {},
+        {
+            "policies": [{"policy": "p1"}],
+            "risk": {"rules": [{"rule": "R1"}]},
+            "combining": {"result": "DENY"},
+        },
+        {"replaced": {}},
+    )
+    for detail in details:
+        text = explain(fact, detail)
+        assert len(text["steps"]) == 7

@@ -6,19 +6,20 @@
   <label>Range <select name="range">{% for r in ranges %}<option value="{{ r.key }}" {% if r.key == chosen.key %}selected{% endif %}>{{ r.label }}</option>{% endfor %}</select></label>
   <label>Outcome <select name="decision"><option value="">Any</option>{% for e in effects %}<option {% if e == filters.decision %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
   <label>Resource type <select name="resource_type"><option value="">Any</option>{% for t in types %}<option {% if t == filters.resource_type %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Policy <input name="policy" value="{{ filters.policy }}" placeholder="any"></label>
   <label>User <input name="subject_id" value="{{ filters.subject_id }}" pattern="[a-z0-9][a-z0-9._-]{0,63}" placeholder="any"></label>
   <button type="submit">Apply</button>
 </form>
 <section class="card">
   <table><thead><tr><th>When</th><th>Outcome</th><th>User</th><th>Action</th><th>Resource</th><th>Reasons</th><th>Risk</th><th class="num">ms</th></tr></thead><tbody>
   {% for d in items %}<tr>
-    <td><a href="/dashboard/decisions/{{ d.decision_id }}">{{ d.decided_at }}</a></td>
+    <td><a href="/dashboard/decisions/{{ d.decision_id }}">{{ d.decided_at|when }}</a></td>
     <td><span class="status {{ d.decision|outcome }}"><span class="dot" aria-hidden="true"></span>{{ d.decision }}</span></td>
     <td>{{ d.subject_id }}</td><td>{{ d.action }}</td><td>{{ d.resource_type }} <strong>{{ d.resource_id }}</strong></td>
     <td class="reasons">{{ d.reasons|join(", ") }}</td><td>{{ d.risk_level or "n/a" }}{% if d.risk_score is not none %} ({{ d.risk_score }}){% endif %}</td>
     <td class="num">{{ d.latency_ms }}</td></tr>
   {% else %}<tr><td colspan="8" class="muted">No decision matches.</td></tr>{% endfor %}
   </tbody></table>
-  {% if next_cursor %}<p><a class="chip" href="?range={{ chosen.key }}&decision={{ filters.decision }}&resource_type={{ filters.resource_type }}&subject_id={{ filters.subject_id }}&cursor={{ next_cursor }}">Older decisions</a></p>{% endif %}
+  {% if next_cursor %}<p><a class="chip" href="?range={{ chosen.key }}&decision={{ filters.decision }}&resource_type={{ filters.resource_type }}&subject_id={{ filters.subject_id }}&policy={{ filters.policy|urlencode }}&cursor={{ next_cursor }}">Older decisions</a></p>{% endif %}
 </section>
 {% endblock %}
