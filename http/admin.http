@@ -1,5 +1,6 @@
 # Policy admin API. Set @password to AUTHZ_ADMIN_PASSWORD from your .env (never commit it).
-# Expected outputs: docs/modules/02-abac-evaluator-pap/verification.md
+# Expected outputs: docs/modules/02-abac-evaluator-pap/verification.md; since Module 7 a write stores a
+# draft release (docs/modules/07-policy-simulator/verification.md), see http/policy-sim.http to take it live.
 @base = http://localhost:8080/api/v1/admin
 @user = admin
 @password = change-me
@@ -33,7 +34,7 @@ Content-Type: application/json
   }
 }
 
-### Create a policy: 201, version 1, a new release is activated
+### Create a policy: 201, version 1, a draft release (release_status draft); nothing is active yet
 POST {{base}}/policies
 Authorization: Basic {{user}} {{password}}
 Content-Type: application/json
@@ -75,10 +76,10 @@ DELETE {{base}}/policies/p-sales-read-finance
 Authorization: Basic {{user}} {{password}}
 If-Match: "2"
 
-### Releases and the active pointer
+### Releases with status and history, and the active pointer (?status=draft filters)
 GET {{base}}/releases
 Authorization: Basic {{user}} {{password}}
 
-### Rollback to release 1
+### Rollback to release 1 (a previously active release: no new approval)
 POST {{base}}/releases/1/activate
 Authorization: Basic {{user}} {{password}}

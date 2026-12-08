@@ -1,6 +1,26 @@
 {
   "components": {
     "schemas": {
+      "Accepted": {
+        "description": "A replay was queued.",
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status_url": {
+            "title": "Status Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "status_url"
+        ],
+        "title": "Accepted",
+        "type": "object"
+      },
       "Acr": {
         "description": "Authentication strength reported by the PEP.",
         "enum": [
@@ -188,6 +208,29 @@
           "projected"
         ],
         "title": "AssessmentOut",
+        "type": "object"
+      },
+      "AttributeOut": {
+        "description": "One attribute the decision saw, and where it came from.",
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "path",
+          "value",
+          "source"
+        ],
+        "title": "AttributeOut",
         "type": "object"
       },
       "AuthEvent": {
@@ -379,6 +422,93 @@
           "op"
         ],
         "title": "Compare",
+        "type": "object"
+      },
+      "CompareItemOut": {
+        "description": "One request under both releases.",
+        "properties": {
+          "baseline": {
+            "additionalProperties": true,
+            "title": "Baseline",
+            "type": "object"
+          },
+          "candidate": {
+            "additionalProperties": true,
+            "title": "Candidate",
+            "type": "object"
+          },
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "meets_expectation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meets Expectation"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "changed",
+          "meets_expectation",
+          "baseline",
+          "candidate"
+        ],
+        "title": "CompareItemOut",
+        "type": "object"
+      },
+      "CompareOut": {
+        "description": "A stored compare run with every item.",
+        "properties": {
+          "baseline": {
+            "title": "Baseline",
+            "type": "integer"
+          },
+          "candidate": {
+            "title": "Candidate",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompareItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          }
+        },
+        "required": [
+          "run_id",
+          "baseline",
+          "candidate",
+          "summary",
+          "items"
+        ],
+        "title": "CompareOut",
         "type": "object"
       },
       "Contains": {
@@ -655,7 +785,8 @@
           "RELEASE_NOT_DRAFT",
           "RELEASE_NOT_APPROVED",
           "RELEASE_STALE",
-          "SIMULATION_REQUIRED"
+          "SIMULATION_REQUIRED",
+          "REPLAY_RUNNING"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -1065,33 +1196,6 @@
         "title": "InTimeWindow",
         "type": "object"
       },
-      "LeafOut": {
-        "description": "A leaf of the trace.",
-        "properties": {
-          "expr": {
-            "title": "Expr",
-            "type": "string"
-          },
-          "truth": {
-            "title": "Truth",
-            "type": "string"
-          },
-          "values": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Values",
-            "type": "object"
-          }
-        },
-        "required": [
-          "expr",
-          "values",
-          "truth"
-        ],
-        "title": "LeafOut",
-        "type": "object"
-      },
       "Matches": {
         "additionalProperties": false,
         "description": "A string attribute fully matches a regular expression.",
@@ -1367,6 +1471,86 @@
         "title": "PolicyEffect",
         "type": "string"
       },
+      "PolicyOut": {
+        "description": "Every policy of the release: evaluated with its outcome, or skipped with the reason.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evaluated": {
+            "title": "Evaluated",
+            "type": "boolean"
+          },
+          "leaves": {
+            "items": {
+              "$ref": "#/components/schemas/authz_pdp__api__policy_sim__LeafOut"
+            },
+            "title": "Leaves",
+            "type": "array"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "policy": {
+            "title": "Policy",
+            "type": "string"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          },
+          "truth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truth"
+          }
+        },
+        "required": [
+          "policy",
+          "tier",
+          "evaluated",
+          "outcome",
+          "truth",
+          "error",
+          "skipped",
+          "leaves"
+        ],
+        "title": "PolicyOut",
+        "type": "object"
+      },
       "PolicyResult": {
         "description": "Result of policy evaluation; NOT_EVALUATED only from the Module 1 placeholder.",
         "enum": [
@@ -1427,7 +1611,7 @@
           },
           "leaves": {
             "items": {
-              "$ref": "#/components/schemas/LeafOut"
+              "$ref": "#/components/schemas/authz_pdp__api__admin__LeafOut"
             },
             "title": "Leaves",
             "type": "array"
@@ -1988,6 +2172,152 @@
         "title": "RiskSummary",
         "type": "object"
       },
+      "RunList": {
+        "description": "Recent runs, newest first (without samples).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RunList",
+        "type": "object"
+      },
+      "RunOut": {
+        "description": "One simulation run; ``summary`` holds the impact report when ``status`` is done.",
+        "properties": {
+          "baseline_release_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Release No"
+          },
+          "candidate_release_no": {
+            "title": "Candidate Release No",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "progress": {
+            "additionalProperties": true,
+            "title": "Progress",
+            "type": "object"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "samples": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Samples"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "run_id",
+          "kind",
+          "status",
+          "candidate_release_no",
+          "baseline_release_no",
+          "params",
+          "progress",
+          "summary",
+          "samples",
+          "error",
+          "created_by",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
       "Scenario": {
         "additionalProperties": false,
         "description": "One scripted scenario.",
@@ -2337,6 +2667,42 @@
         "title": "Tier",
         "type": "string"
       },
+      "TierOut": {
+        "description": "One tier of the combiner.",
+        "properties": {
+          "algorithm": {
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "final": {
+            "title": "Final",
+            "type": "boolean"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tier",
+          "algorithm",
+          "outcome",
+          "final"
+        ],
+        "title": "TierOut",
+        "type": "object"
+      },
       "TimeWindow": {
         "additionalProperties": false,
         "description": "Local days and a ``[start, end)`` interval; ``start > end`` wraps past midnight.",
@@ -2392,6 +2758,127 @@
           "end"
         ],
         "title": "TimeWindow",
+        "type": "object"
+      },
+      "TraceOut": {
+        "description": "A decision step by step: attributes, policies, tiers, risk, the matrix step, cacheability.",
+        "properties": {
+          "advice": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Advice",
+            "type": "array"
+          },
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/AttributeOut"
+            },
+            "title": "Attributes",
+            "type": "array"
+          },
+          "cache": {
+            "additionalProperties": true,
+            "title": "Cache",
+            "type": "object"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "matched": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched",
+            "type": "array"
+          },
+          "obligations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Obligations",
+            "type": "array"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyOut"
+            },
+            "title": "Policies",
+            "type": "array"
+          },
+          "policy_result": {
+            "title": "Policy Result",
+            "type": "string"
+          },
+          "preempted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preempted"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "release": {
+            "title": "Release",
+            "type": "integer"
+          },
+          "risk": {
+            "additionalProperties": true,
+            "title": "Risk",
+            "type": "object"
+          },
+          "sensitivity": {
+            "title": "Sensitivity",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "step_up": {
+            "additionalProperties": true,
+            "title": "Step Up",
+            "type": "object"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/TierOut"
+            },
+            "title": "Tiers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decision",
+          "reasons",
+          "obligations",
+          "advice",
+          "preempted",
+          "release",
+          "policy_result",
+          "matched",
+          "step",
+          "sensitivity",
+          "risk",
+          "step_up",
+          "cache",
+          "attributes",
+          "tiers",
+          "policies"
+        ],
+        "title": "TraceOut",
         "type": "object"
       },
       "TrajectoryOut": {
@@ -2690,6 +3177,60 @@
           "last_error"
         ],
         "title": "WriterHealth",
+        "type": "object"
+      },
+      "authz_pdp__api__admin__LeafOut": {
+        "description": "A leaf of the trace.",
+        "properties": {
+          "expr": {
+            "title": "Expr",
+            "type": "string"
+          },
+          "truth": {
+            "title": "Truth",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "expr",
+          "values",
+          "truth"
+        ],
+        "title": "LeafOut",
+        "type": "object"
+      },
+      "authz_pdp__api__policy_sim__LeafOut": {
+        "description": "A leaf of a condition.",
+        "properties": {
+          "expr": {
+            "title": "Expr",
+            "type": "string"
+          },
+          "truth": {
+            "title": "Truth",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "expr",
+          "truth",
+          "values"
+        ],
+        "title": "LeafOut",
         "type": "object"
       }
     },
@@ -4732,6 +5273,489 @@
         "summary": "Get Policy Version",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policy-sim/compare": {
+      "post": {
+        "description": "A candidate against a baseline on the same inputs; stored as a compare run (counts for approval).",
+        "operationId": "compare_api_v1_admin_policy_sim_compare_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Compare",
+        "tags": [
+          "policy simulator"
+        ]
+      }
+    },
+    "/api/v1/admin/policy-sim/evaluate": {
+      "post": {
+        "description": "Dry run with the full trace; with ``overrides`` or ``risk`` it is a what-if. No side effects.",
+        "operationId": "evaluate_api_v1_admin_policy_sim_evaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "dry_run": {
+                  "value": {
+                    "request": {
+                      "action": "read",
+                      "context": {
+                        "acr": "pwd",
+                        "auth_time": "2026-11-23T08:55:00Z",
+                        "break_glass": false,
+                        "channel": "web",
+                        "device_id": "dev-alice-laptop",
+                        "ip": "198.51.100.10",
+                        "session_id": "s-7f3a"
+                      },
+                      "resource": {
+                        "id": "fin-042",
+                        "type": "document"
+                      },
+                      "subject": {
+                        "id": "alice"
+                      }
+                    }
+                  }
+                },
+                "what_if": {
+                  "value": {
+                    "overrides": {
+                      "resource.sensitivity": "HIGH"
+                    },
+                    "request": {
+                      "action": "read",
+                      "context": {
+                        "acr": "pwd",
+                        "auth_time": "2026-11-23T08:55:00Z",
+                        "break_glass": false,
+                        "channel": "web",
+                        "device_id": "dev-alice-laptop",
+                        "ip": "198.51.100.10",
+                        "session_id": "s-7f3a"
+                      },
+                      "resource": {
+                        "id": "fin-042",
+                        "type": "document"
+                      },
+                      "subject": {
+                        "id": "alice"
+                      }
+                    },
+                    "risk": {
+                      "level": "HIGH"
+                    }
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Evaluate",
+        "tags": [
+          "policy simulator"
+        ]
+      }
+    },
+    "/api/v1/admin/policy-sim/replays": {
+      "post": {
+        "description": "Queue a replay of audit history; poll the run for progress and the impact report.",
+        "operationId": "start_replay_api_v1_admin_policy_sim_replays_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Start Replay",
+        "tags": [
+          "policy simulator"
+        ]
+      }
+    },
+    "/api/v1/admin/policy-sim/runs": {
+      "get": {
+        "description": "Recent runs, newest first.",
+        "operationId": "list_runs_api_v1_admin_policy_sim_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "List Runs",
+        "tags": [
+          "policy simulator"
+        ]
+      }
+    },
+    "/api/v1/admin/policy-sim/runs/{run_id}": {
+      "get": {
+        "description": "One run with its report and samples.",
+        "operationId": "get_run_api_v1_admin_policy_sim_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Get Run",
+        "tags": [
+          "policy simulator"
         ]
       }
     },

@@ -45,6 +45,7 @@ class ErrorCode(StrEnum):
     RELEASE_NOT_APPROVED = "RELEASE_NOT_APPROVED"
     RELEASE_STALE = "RELEASE_STALE"
     SIMULATION_REQUIRED = "SIMULATION_REQUIRED"
+    REPLAY_RUNNING = "REPLAY_RUNNING"
 
 
 class FieldError(BaseModel):
@@ -93,6 +94,7 @@ _STATUS = {
     ErrorCode.RELEASE_NOT_APPROVED: (409, "Release is not approved"),
     ErrorCode.RELEASE_STALE: (409, "Release drafted on a release that is no longer active"),
     ErrorCode.SIMULATION_REQUIRED: (409, "Simulation required before approval"),
+    ErrorCode.REPLAY_RUNNING: (409, "A replay is already running"),
 }
 
 

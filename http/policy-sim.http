@@ -1,0 +1,109 @@
+# Policy simulator and release lifecycle (Module 7). Set @password to AUTHZ_ADMIN_PASSWORD from your .env.
+# Check first that GET http://localhost:8090/health/live answers with the PDP's JSON.
+# Expected outputs: docs/modules/07-policy-simulator/verification.md
+@base = http://localhost:8090/api/v1/admin
+@user = admin
+@password = change-me
+
+### 1. Dry run with the full trace (live risk; without a login event the session is unknown: preempted)
+POST {{base}}/policy-sim/evaluate
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{
+  "request": {
+    "subject": {"id": "bob"},
+    "resource": {"type": "expense", "id": "exp-1002"},
+    "action": "approve",
+    "context": {"ip": "198.51.100.10", "session_id": "s-bob", "device_id": "dev-bob-laptop",
+                "acr": "pwd", "auth_time": "2026-11-23T08:55:00Z", "channel": "web"}
+  }
+}
+
+### 2. What-if: the same expense at 4000.00 EUR and a fixed LOW risk: P5 instead of P6, ALLOW
+POST {{base}}/policy-sim/evaluate
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{
+  "request": {
+    "subject": {"id": "bob"},
+    "resource": {"type": "expense", "id": "exp-1002"},
+    "action": "approve",
+    "context": {"ip": "198.51.100.10", "session_id": "s-bob", "device_id": "dev-bob-laptop",
+                "acr": "pwd", "auth_time": "2026-11-23T08:55:00Z", "channel": "web"}
+  },
+  "overrides": {"resource.amount": "4000.00"},
+  "risk": {"level": "LOW"}
+}
+
+### 3. What-if with an unknown path: 400 INVALID_REQUEST naming resource.colour
+POST {{base}}/policy-sim/evaluate
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{"request": {"subject": {"id": "bob"}, "resource": {"type": "expense", "id": "exp-1002"}, "action": "approve",
+ "context": {"ip": "198.51.100.10", "session_id": "s-bob", "acr": "pwd", "auth_time": "2026-11-23T08:55:00Z", "channel": "web"}},
+ "overrides": {"resource.colour": "red"}}
+
+### 4. Draft: lower P5's limit to 250.00 (read P5 first; If-Match is its current version)
+PUT {{base}}/policies/p5-expense-approve-manager
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+If-Match: "1"
+
+{
+  "id": "p5-expense-approve-manager",
+  "description": "Managers approve expenses of their reports up to 250 EUR (simulated change).",
+  "tier": "STANDARD",
+  "target": {"resource_types": ["expense"], "actions": ["approve"]},
+  "condition": {"all": [
+    {"attr": "resource.owner_manager_id", "op": "eq", "attr_ref": "subject.id"},
+    {"attr": "resource.amount", "op": "lte", "value": "250.00"}
+  ]},
+  "effect": "permit"
+}
+
+### 5. Activating the draft before approval: 409 RELEASE_NOT_APPROVED (use the release number from step 4)
+POST {{base}}/releases/2/activate
+Authorization: Basic {{user}} {{password}}
+
+### 6. Approving before a simulation: 409 SIMULATION_REQUIRED
+POST {{base}}/releases/2/approve
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{"note": "too early"}
+
+### 7. Compare the draft with the active release on the 56 hand-written scenarios: D-20 changes
+POST {{base}}/policy-sim/compare
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{"candidate": 2, "request_set": "policy-scenarios"}
+
+### 8. Replay the last day of audit history under the draft: 202 with the run's URL
+POST {{base}}/policy-sim/replays
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{"candidate": 2, "from": "2026-12-07T00:00:00Z", "to": "2026-12-08T00:00:00Z"}
+
+### 9. Runs, newest first; open one by its run_id for the impact report and samples
+GET {{base}}/policy-sim/runs
+Authorization: Basic {{user}} {{password}}
+
+### 10. Approve (now allowed), then activate
+POST {{base}}/releases/2/approve
+Authorization: Basic {{user}} {{password}}
+Content-Type: application/json
+
+{"note": "compare and replay reviewed"}
+
+### 11. Activate the approved draft (409 RELEASE_STALE if another release was activated since step 4)
+POST {{base}}/releases/2/activate
+Authorization: Basic {{user}} {{password}}
+
+### 12. Roll back to release 1: exact previous versions, generation moves forward
+POST {{base}}/releases/1/activate
+Authorization: Basic {{user}} {{password}}

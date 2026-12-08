@@ -36,6 +36,7 @@ from authz_pdp.adapters.postgres.repositories import (
 from authz_pdp.adapters.redis.risk_store import RedisRiskStateStore
 from authz_pdp.api import admin, authorize, events, health, risk
 from authz_pdp.api import audit as audit_api
+from authz_pdp.api import policy_sim as policy_sim_api
 from authz_pdp.api.body_limit import BodyLimitMiddleware
 from authz_pdp.api.errors import install_error_handlers
 from authz_pdp.application.caches import Caches, RateLimiter
@@ -270,6 +271,7 @@ def create_app(
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.include_router(authorize.router)
     app.include_router(admin.router)
+    app.include_router(policy_sim_api.router)
     app.include_router(events.router)
     app.include_router(risk.router)
     app.include_router(health.router)
