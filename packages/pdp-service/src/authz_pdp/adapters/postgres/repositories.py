@@ -24,7 +24,8 @@ from authz_core.model import (
 from authz_pdp.adapters.postgres.tables import auth_events, devices, resources, subjects
 
 
-def _subject(row: RowMapping) -> Subject:
+def subject_from_row(row: RowMapping) -> Subject:
+    """A ``subjects`` row to the domain model (enums converted explicitly)."""
     # Strict models accept only real enum instances in Python mode, so text columns are converted
     # explicitly here. A value outside the enum raises instead of silently passing through.
     hours: dict[str, Any] | None = row["working_hours"]
@@ -44,7 +45,8 @@ def _subject(row: RowMapping) -> Subject:
     )
 
 
-def _resource(row: RowMapping) -> Resource:
+def resource_from_row(row: RowMapping) -> Resource:
+    """A ``resources`` row to the domain model."""
     return Resource(
         id=row["id"],
         type=ResourceType(row["type"]),
@@ -57,6 +59,17 @@ def _resource(row: RowMapping) -> Resource:
     )
 
 
+def device_from_row(row: RowMapping) -> Device:
+    """A ``devices`` row to the domain model."""
+    return Device(
+        id=row["id"],
+        user_id=row["user_id"],
+        managed=row["managed"],
+        label=row["label"],
+        registered_at=row["registered_at"],
+    )
+
+
 class PostgresSubjectSource:
     """``SubjectSource`` over the ``subjects`` table (primary key lookup)."""
 
@@ -66,7 +79,7 @@ class PostgresSubjectSource:
     async def get(self, subject_id: str) -> Subject | None:
         async with self._engine.connect() as conn:
             row = (await conn.execute(select(subjects).where(subjects.c.id == subject_id))).mappings().first()
-        return _subject(row) if row else None
+        return subject_from_row(row) if row else None
 
 
 class PostgresResourceSource:
@@ -81,7 +94,7 @@ class PostgresResourceSource:
         )
         async with self._engine.connect() as conn:
             row = (await conn.execute(query)).mappings().first()
-        return _resource(row) if row else None
+        return resource_from_row(row) if row else None
 
 
 class PostgresDeviceRegistry:
@@ -93,15 +106,7 @@ class PostgresDeviceRegistry:
     async def get(self, device_id: str) -> Device | None:
         async with self._engine.connect() as conn:
             row = (await conn.execute(select(devices).where(devices.c.id == device_id))).mappings().first()
-        if row is None:
-            return None
-        return Device(
-            id=row["id"],
-            user_id=row["user_id"],
-            managed=row["managed"],
-            label=row["label"],
-            registered_at=row["registered_at"],
-        )
+        return device_from_row(row) if row else None
 
 
 class PostgresEventHistory:

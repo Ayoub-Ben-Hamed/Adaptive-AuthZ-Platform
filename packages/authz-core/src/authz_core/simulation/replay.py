@@ -79,6 +79,7 @@ class RecordedDecision:
     detail: Mapping[str, Any]
     origin_detail: Mapping[str, Any] | None = None
     """For a cache hit: the detail of the decision it was served from (same inputs, ADR-043)."""
+    origin_decision_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)

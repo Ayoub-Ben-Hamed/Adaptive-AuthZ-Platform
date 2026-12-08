@@ -18,6 +18,7 @@ from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from authz_core.model import AuthEvent, AuthorizationRequest
@@ -46,6 +47,9 @@ from authz_pdp.application.risk_service import RiskService
 from authz_pdp.audit.partitions import maintain
 from authz_pdp.dashboard import routes as dashboard_routes
 from authz_pdp.logs import configure_logging
+from authz_pdp.policy_sim.ports import AuditReader, LiveRisk, PipReader, ReleaseReader
+from authz_pdp.policy_sim.runs import SimulationRuns
+from authz_pdp.policy_sim.service import PolicySimulator
 from authz_pdp.security.pep import parse_pep_keys
 from authz_pdp.seed.loader import load_seed, read_seed
 from authz_pdp.settings import Env, Settings
@@ -102,6 +106,27 @@ def _probes(
     }
 
 
+async def _stop(simulator: PolicySimulator, *tasks: asyncio.Task[Any]) -> None:
+    """Cancel the background work that has no state to flush (a cancelled replay is failed at restart)."""
+    await simulator.cancel()
+    for task in tasks:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
+async def _fail_interrupted_runs(app: FastAPI) -> None:
+    """A replay that was running when the last process stopped can never finish (S-7-18). With Postgres
+    down the PDP still starts (it denies, S-1-30); the runs are marked at the next start."""
+    try:
+        interrupted = await app.state.simulation_runs.fail_interrupted()
+    except (SQLAlchemyError, OSError) as exc:
+        log.warning("simulation_runs_not_checked", error=type(exc).__name__)
+        return
+    if interrupted:
+        log.warning("simulation_runs_interrupted", runs=interrupted)
+
+
 def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> PolicyService:
     """Build the services that need the store clients and put them on ``app.state``."""
     runtime: PolicyRuntime = app.state.policy_runtime
@@ -128,6 +153,18 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
         PostgresAuditSink(db), clock=app.state.clock, queue_size=settings.audit_queue_size
     )
     app.state.probes = _probes(db, redis, runtime, settings.alembic_ini, app.state.audit)
+    app.state.simulation_runs = SimulationRuns(db, app.state.clock)
+    app.state.policy_simulator = PolicySimulator(
+        releases=ReleaseReader(db),
+        pip=PipReader(db),
+        risk=LiveRisk(risk_service.store.session_facts, risk_service.assess_session),
+        audit=AuditReader(db),
+        runs=app.state.simulation_runs,
+        ips=app.state.ip_table,
+        thresholds=settings.risk_thresholds(),
+        clock=app.state.clock,
+        scenarios=settings.policy_scenarios,
+    )
     if app.state.decision_service is None:
         app.state.decision_service = PdpDecisionService(
             subjects=subjects,
@@ -203,6 +240,7 @@ def create_app(
                     await owner.dispose()
             await app.state.caches.bump_epoch()
         await runtime.refresh(service)
+        await _fail_interrupted_runs(app)
         reloader = asyncio.create_task(runtime.run(service, settings.policy_reload_seconds))
         audit: AuditWriter = app.state.audit
         audit_task = asyncio.create_task(audit.run())
@@ -212,10 +250,7 @@ def create_app(
         try:
             yield
         finally:
-            for task in (reloader, partitions):
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
+            await _stop(app.state.policy_simulator, reloader, partitions)
             await audit.stop(audit_task)
             await redis.aclose()
             if engine is None:

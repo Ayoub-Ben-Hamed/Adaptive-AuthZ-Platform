@@ -12,11 +12,11 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Table, func, select, text
+from sqlalchemy import Table, and_, func, or_, select, text
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from authz_core.policy.lifecycle import ReleaseEvent, RunStatus
+from authz_core.policy.lifecycle import ReleaseEvent, RunKind, RunStatus
 from authz_pdp.adapters.postgres.tables import (
     named_conditions,
     policies,
@@ -311,16 +311,19 @@ async def events(conn: AsyncConnection, release_nos: list[int]) -> dict[int, lis
 
 
 async def completed_run(conn: AsyncConnection, candidate: int, baseline: int | None) -> UUID | None:
-    """The newest finished simulation run of ``candidate`` against ``baseline``, if any."""
+    """The newest finished simulation of ``candidate``: a run against ``baseline``, or a replay whose
+    baseline is each record's own release (``baseline_release_no`` NULL)."""
     r = simulation_runs.c
+    against = r.baseline_release_no.is_(None) if baseline is None else r.baseline_release_no == baseline
     query = (
         select(r.run_id)
-        .where(r.candidate_release_no == candidate, r.status == RunStatus.DONE.value)
+        .where(
+            r.candidate_release_no == candidate,
+            r.status == RunStatus.DONE.value,
+            or_(against, and_(r.baseline_release_no.is_(None), r.kind == RunKind.REPLAY.value)),
+        )
         .order_by(r.finished_at.desc())
         .limit(1)
-    )
-    query = query.where(
-        r.baseline_release_no.is_(None) if baseline is None else r.baseline_release_no == baseline
     )
     run_id: UUID | None = (await conn.execute(query)).scalar_one_or_none()
     return run_id

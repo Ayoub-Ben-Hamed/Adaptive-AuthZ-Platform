@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     seed_dir: Path = Path(__file__).resolve().parents[2] / "seed"
     # Source-tree defaults; an installed package (the Docker image) sets both to where it copied the files.
     alembic_ini: Path = Path(__file__).resolve().parents[2] / "alembic.ini"
+    policy_scenarios: Path = (
+        Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "policy-scenarios.json"
+    )
+    """The hand-written scenarios the simulator's ``policy-scenarios`` request set compares on."""
     db_pool_size: int = Field(default=10, gt=0)
     store_timeout_seconds: float = Field(default=2.0, gt=0)
     redis_timeout_seconds: float = Field(default=0.05, gt=0, le=5)

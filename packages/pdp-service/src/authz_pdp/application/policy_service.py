@@ -136,6 +136,20 @@ def _check_references(items: Sequence[StoredVersion], deleted: set[str]) -> None
         raise StillReferencedError(name, sorted(by))
 
 
+def compile_versions(
+    policies: Sequence[StoredVersion], conditions: Sequence[StoredVersion]
+) -> CompiledRelease:
+    """Compile stored versions; ``InvalidReleaseError`` lists every issue. Also used by the simulator's
+    read-only release reader, so a simulated release is compiled exactly like an activated one."""
+    try:
+        return compile_release(
+            [VersionedPolicy(parse(Kind.POLICY, p.definition), p.version) for p in policies],  # type: ignore[arg-type]
+            [parse(Kind.CONDITION, c.definition) for c in conditions],  # type: ignore[misc]
+        )
+    except CompileError as exc:
+        raise InvalidReleaseError(exc.issues) from None
+
+
 type ActivateHook = Callable[[CompiledRelease, int], object]
 
 
@@ -253,13 +267,7 @@ class PolicyService:
 
     @staticmethod
     def _compile(policies: list[StoredVersion], conditions: list[StoredVersion]) -> CompiledRelease:
-        try:
-            return compile_release(
-                [VersionedPolicy(parse(Kind.POLICY, p.definition), p.version) for p in policies],  # type: ignore[arg-type]
-                [parse(Kind.CONDITION, c.definition) for c in conditions],  # type: ignore[misc]
-            )
-        except CompileError as exc:
-            raise InvalidReleaseError(exc.issues) from None
+        return compile_versions(policies, conditions)
 
     async def approve(self, release_no: int, actor: str, note: str = "") -> ReleaseInfo:
         """A draft becomes approved once a simulation of it against its base has finished."""
