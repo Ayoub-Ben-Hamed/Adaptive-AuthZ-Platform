@@ -2,11 +2,14 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
+from ipaddress import ip_address, ip_network
 
 from authz_core.model.decision import StepUpObligation
 from authz_core.model.enums import PolicyResult
 from authz_core.pip.attributes import AttributeValue
+from authz_core.policy.catalog import AttrType, Kind
 from authz_core.policy.model import Tier
 
 
@@ -44,6 +47,49 @@ def show(value: AttributeValue | None) -> str:
             return value.isoformat()
         case _:
             return str(value)
+
+
+def parse_shown(text: str, attr_type: AttrType) -> AttributeValue | None:
+    """Inverse of ``show`` for a catalog type: how a replay reads back the values an audit record stored.
+
+    ``<missing>`` is None. An IP stored as its truncated network (audit A6) reads back as the network
+    address, so a replayed CIDR leaf narrower than /24 or /48 sees that address, not the original one.
+    Set elements must not contain ", " (true of every group and tag the PIP produces). Raises ``ValueError``
+    on text that the type cannot have produced.
+    """
+    if text == MISSING:
+        return None
+    match attr_type.kind:
+        case Kind.BOOL if text in ("true", "false"):
+            return text == "true"
+        case Kind.INT:
+            return int(text)
+        case Kind.DECIMAL:
+            return _decimal(text)
+        case Kind.DATETIME:
+            return _aware(datetime.fromisoformat(text))
+        case Kind.IP:
+            return ip_network(text, strict=False).network_address if "/" in text else ip_address(text)
+        case Kind.STRING_SET if text.startswith("[") and text.endswith("]"):
+            return frozenset(text[1:-1].split(", ")) if text != "[]" else frozenset()
+        case Kind.ENUM if text in attr_type.values:
+            return text
+        case Kind.STRING:
+            return text
+    raise ValueError(f"{text!r} cannot be a shown {attr_type.kind.value}")
+
+
+def _decimal(text: str) -> Decimal:
+    try:
+        return Decimal(text)
+    except InvalidOperation as exc:
+        raise ValueError(f"{text!r} cannot be a shown decimal") from exc
+
+
+def _aware(moment: datetime) -> datetime:
+    if moment.tzinfo is None:
+        raise ValueError("time without zone")
+    return moment
 
 
 @dataclass(frozen=True, slots=True)
