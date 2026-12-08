@@ -1,9 +1,11 @@
 """Policy admin API (PAP) under ``/api/v1/admin``: versioned policies and named conditions, releases,
 and ``evaluate`` with a trace. HTTP Basic (ADR-027); bodies parsed in JSON mode (ADR-030)."""
 
+import json
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field, ValidationError
@@ -16,17 +18,19 @@ from authz_core.policy.codec import encode_attributes
 from authz_core.policy.combining import evaluate
 from authz_core.policy.model import NamedCondition, Policy, Tier
 from authz_core.policy.trace import EvaluationResult
-from authz_pdp.adapters.postgres.policy_store import Kind, ReleaseRow, StoredVersion
+from authz_pdp.adapters.postgres.policy_store import Kind, StoredVersion
 from authz_pdp.api.errors import ApiError, ErrorCode, FieldError, Problem, from_validation_error
 from authz_pdp.application.policy_runtime import PolicyRuntime
 from authz_pdp.application.policy_service import (
     AlreadyExistsError,
     Change,
     InvalidReleaseError,
+    LifecycleError,
     NotFoundError,
     PolicyService,
     PolicyServiceError,
     Published,
+    ReleaseInfo,
     StillReferencedError,
     VersionConflictError,
     parse,
@@ -51,9 +55,11 @@ class VersionOut(BaseModel):
 
 
 class WriteOut(VersionOut):
-    """A write result: the version now current and the release it activated (None if nothing changed)."""
+    """A write result: the version now current and the draft release it created (None if nothing changed).
+    Nothing is active until the draft is simulated, approved and activated (Module 7)."""
 
     release: int | None
+    release_status: str | None
     generation: int | None
 
 
@@ -63,8 +69,18 @@ class VersionList(BaseModel):
     items: list[VersionOut]
 
 
+class EventOut(BaseModel):
+    """One lifecycle event of a release."""
+
+    event: str
+    actor: str
+    at: datetime
+    run_id: UUID | None
+    note: str
+
+
 class ReleaseOut(BaseModel):
-    """One immutable release."""
+    """One immutable release, its lifecycle status and history."""
 
     release_no: int
     policy_refs: list[str]
@@ -74,6 +90,32 @@ class ReleaseOut(BaseModel):
     created_by: str
     notes: str
     active: bool
+    base_release_no: int | None
+    status: str
+    events: list[EventOut]
+
+
+class DecisionNoteIn(RequestModel):
+    """Body of approve and reject: why (kept in the release's history)."""
+
+    note: str = Field(default="", max_length=500)
+
+
+class DraftChangeIn(RequestModel):
+    """One change of a multi-change draft."""
+
+    kind: Kind
+    id: str = Field(min_length=1, max_length=64)
+    mode: Literal["create", "update", "delete", "upsert"]
+    base_version: int | None = Field(default=None, ge=1)
+    body: dict[str, Any] | None = None
+
+
+class DraftIn(RequestModel):
+    """``POST /api/v1/admin/drafts``: several changes in one draft release."""
+
+    changes: list[DraftChangeIn] = Field(min_length=1, max_length=100)
+    notes: str = Field(default="", max_length=500)
 
 
 class ReleaseList(BaseModel):
@@ -176,6 +218,8 @@ async def _call[T](action: Awaitable[T]) -> T:
         raise ApiError(ErrorCode.ALREADY_EXISTS, str(exc)) from exc
     except NotFoundError as exc:
         raise ApiError(ErrorCode.NOT_FOUND, str(exc)) from exc
+    except LifecycleError as exc:
+        raise ApiError(ErrorCode(exc.code), str(exc)) from exc
     except PolicyServiceError as exc:  # pragma: no cover (every subclass is mapped above)
         raise ApiError(ErrorCode.ENGINE_FAILURE) from exc
 
@@ -198,6 +242,7 @@ def _write_out(published: Published, kind: Kind, item_id: str, response: Respons
     return WriteOut(
         **_version_out(stored).model_dump(),
         release=published.release.release_no if published.release else None,
+        release_status=(None if published.release is None else "active" if published.activated else "draft"),
         generation=published.state.generation if published.release and published.state else None,
     )
 
@@ -332,7 +377,8 @@ async def disable_policy(
     )
 
 
-def _release_out(row: ReleaseRow, active: int | None) -> ReleaseOut:
+def _release_out(info: ReleaseInfo) -> ReleaseOut:
+    row = info.row
     return ReleaseOut(
         release_no=row.release_no,
         policy_refs=list(row.policy_refs),
@@ -341,27 +387,83 @@ def _release_out(row: ReleaseRow, active: int | None) -> ReleaseOut:
         created_at=row.created_at,
         created_by=row.created_by,
         notes=row.notes,
-        active=row.release_no == active,
+        active=info.status.value == "active",
+        base_release_no=row.base_release_no,
+        status=info.status.value,
+        events=[
+            EventOut(event=e.event.value, actor=e.actor, at=e.at, run_id=e.run_id, note=e.note)
+            for e in info.events
+        ],
     )
 
 
 @router.get("/releases", response_model=ReleaseList)
-async def list_releases(service: Service) -> ReleaseList:
-    """Newest releases first, with the active pointer."""
-    rows, state = await service.releases()
-    active = state.active_release_no if state else None
+async def list_releases(service: Service, status: str | None = None) -> ReleaseList:
+    """Newest releases first with status and history, and the active pointer; ``status`` filters."""
+    infos, state = await service.releases()
     return ReleaseList(
-        items=[_release_out(r, active) for r in rows],
-        active_release=active,
+        items=[_release_out(i) for i in infos if status is None or i.status.value == status],
+        active_release=state.active_release_no if state else None,
         generation=state.generation if state else None,
     )
 
 
+@router.get("/releases/{release_no}", response_model=ReleaseOut, responses=_ERRORS)
+async def get_release(release_no: int, service: Service) -> ReleaseOut:
+    """One release with its status and history."""
+    return _release_out(await _call(service.release_info(release_no)))
+
+
+@router.post("/releases/{release_no}/approve", response_model=ReleaseOut, responses=_ERRORS)
+async def approve_release(release_no: int, request: Request, service: Service, actor: Actor) -> ReleaseOut:
+    """A draft becomes approved; refused (409 SIMULATION_REQUIRED) without a finished simulation run of
+    the draft against its base release."""
+    body = await _read(request, DecisionNoteIn, ErrorCode.INVALID_REQUEST, "invalid approval")
+    return _release_out(await _call(service.approve(release_no, actor, body.note)))
+
+
+@router.post("/releases/{release_no}/reject", response_model=ReleaseOut, responses=_ERRORS)
+async def reject_release(release_no: int, request: Request, service: Service, actor: Actor) -> ReleaseOut:
+    """A draft or approved release is rejected for good."""
+    body = await _read(request, DecisionNoteIn, ErrorCode.INVALID_REQUEST, "invalid rejection")
+    return _release_out(await _call(service.reject(release_no, actor, body.note)))
+
+
 @router.post("/releases/{release_no}/activate", response_model=ReleaseList, responses=_ERRORS)
 async def activate_release(release_no: int, service: Service, actor: Actor) -> ReleaseList:
-    """Rollback (or roll forward) by moving the pointer; the release is recompiled first."""
+    """Activate an approved release whose base is still active (else 409 RELEASE_STALE), or roll back to
+    a previously active one. The release is recompiled from its exact versions first."""
     await _call(service.activate_release(release_no, actor))
     return await list_releases(service)
+
+
+@router.post("/drafts", response_model=ReleaseOut | None, status_code=201, responses=_ERRORS)
+async def create_draft(
+    request: Request, response: Response, service: Service, actor: Actor
+) -> ReleaseOut | None:
+    """Several changes in one draft release on top of the active release. 200 with no body if the changes
+    change nothing."""
+    body = await _read(request, DraftIn, ErrorCode.INVALID_POLICY, "invalid draft")
+    changes: list[Change] = []
+    for item in body.changes:
+        model: type[Policy] | type[NamedCondition] = Policy if item.kind is Kind.POLICY else NamedCondition
+        parsed: Policy | NamedCondition | None = None
+        if item.mode != "delete":
+            if item.body is None:
+                raise ApiError(ErrorCode.INVALID_POLICY, f"{item.id}: {item.mode} needs a body")
+            try:
+                parsed = model.model_validate_json(json.dumps(item.body))
+            except ValidationError as exc:
+                raise ApiError(
+                    ErrorCode.INVALID_POLICY, f"{item.id}: invalid body", from_validation_error(exc).errors
+                ) from exc
+            _check_id(parsed.id, item.id)
+        changes.append(Change(item.kind, item.id, item.mode, parsed, item.base_version))
+    published = await _call(service.apply(changes, actor, body.notes))
+    if published.release is None or published.release.release_no is None:
+        response.status_code = 200
+        return None
+    return _release_out(await _call(service.release_info(published.release.release_no)))
 
 
 _EVALUATE_DOC = {

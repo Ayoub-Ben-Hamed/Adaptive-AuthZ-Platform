@@ -1,4 +1,5 @@
-"""PolicyService on a real Postgres: insert-only versions, releases, activation, seed loading."""
+"""PolicyService on a real Postgres: insert-only versions, draft releases, the lifecycle (S-7-12 to S-7-14),
+seed loading."""
 
 import asyncio
 import json
@@ -18,6 +19,7 @@ from authz_pdp.application.policy_service import (
     AlreadyExistsError,
     Change,
     InvalidReleaseError,
+    LifecycleError,
     NotFoundError,
     PolicyService,
     StillReferencedError,
@@ -26,6 +28,7 @@ from authz_pdp.application.policy_service import (
 from authz_pdp.seed.loader import load_policy_seed, load_seed, read_policy_seed
 
 from .conftest import PDP_DIR
+from .lifecycle import go_live, simulated
 
 SEED = PDP_DIR / "seed"
 
@@ -118,9 +121,13 @@ async def test_create_update_delete_errors(fresh_engine: AsyncEngine) -> None:
 async def test_delete_is_a_tombstone_and_the_id_can_return(fresh_engine: AsyncEngine) -> None:
     service = PolicyService(fresh_engine)
     await service.apply([Change(Kind.POLICY, "p-test", "create", policy())], actor="admin")
+    await go_live(service, fresh_engine, 1)
     deleted = await service.apply([Change(Kind.POLICY, "p-test", "delete", base_version=1)], actor="admin")
     assert deleted.release is not None
     assert deleted.release.policies == ()
+    await go_live(
+        service, fresh_engine, 2
+    )  # while the deletion is a draft, the active release keeps p-test@1
     with pytest.raises(NotFoundError):
         await service.get(Kind.POLICY, "p-test")
     again = await service.apply([Change(Kind.POLICY, "p-test", "create", policy())], actor="admin")
@@ -147,28 +154,101 @@ async def test_a_referenced_condition_cannot_be_deleted(fresh_engine: AsyncEngin
         ],
         actor="admin",
     )
+    await go_live(service, fresh_engine, 1)
     with pytest.raises(StillReferencedError) as info:
         await service.apply([Change(Kind.CONDITION, "is-office", "delete", base_version=1)], actor="admin")
     assert info.value.by == ["p-test"]
     assert (await service.get(Kind.CONDITION, "is-office")).version == 1
 
 
-async def test_rollback_reactivates_an_old_release_with_a_new_generation(fresh_engine: AsyncEngine) -> None:
+async def test_s_7_14_rollback_restores_the_exact_previous_release(fresh_engine: AsyncEngine) -> None:
     seen: list[tuple[CompiledRelease, int]] = []
     service = PolicyService(fresh_engine, lambda r, g: seen.append((r, g)))
     await service.apply([Change(Kind.POLICY, "p-test", "create", policy())], actor="admin")
+    first = await go_live(service, fresh_engine, 1)
     await service.apply(
         [Change(Kind.POLICY, "p-test", "update", policy(effect="deny"), base_version=1)], actor="admin"
     )
+    await go_live(service, fresh_engine, 2)
     rolled = await service.activate_release(1, actor="admin")
     assert rolled.state is not None
-    assert (rolled.state.active_release_no, rolled.state.generation) == (1, 3)
+    assert (rolled.state.active_release_no, rolled.state.generation) == (1, 3)  # the generation moves on
     release, generation = seen[-1]
     assert (release.release_no, generation) == (1, 3)
+    assert release == first.release  # same compiled policies, versions and conditions, field by field
+    stored = (await service.version(Kind.POLICY, "p-test", 1)).content_hash
+    assert stored == (await service.versions(Kind.POLICY, "p-test"))[0].content_hash
     bag = {"action": "read", "resource.type": "document", "subject.department": "finance"}
     assert evaluate(release, bag).result is PolicyResult.PERMIT  # version 1 is a permit
+    info = await service.release_info(1)
+    assert [e.event.value for e in info.events] == ["created", "approved", "activated", "rolled_back"]
+    assert (await service.release_info(2)).status.value == "superseded"
     with pytest.raises(NotFoundError):
         await service.activate_release(99, actor="admin")
+
+
+async def test_s_7_12_a_draft_needs_a_simulation_and_an_approval(fresh_engine: AsyncEngine) -> None:
+    seen: list[tuple[CompiledRelease, int]] = []
+    service = PolicyService(fresh_engine, lambda r, g: seen.append((r, g)))
+    await load_seed(fresh_engine, SEED)
+    draft = await service.apply([Change(Kind.POLICY, "p-test", "create", policy())], actor="admin")
+    assert (draft.release is not None, draft.activated, draft.state and draft.state.active_release_no) == (
+        True,
+        False,
+        1,
+    )
+    assert seen == []  # a draft reaches no runtime
+    for action, code in [
+        (service.activate_release(2, "admin"), "RELEASE_NOT_APPROVED"),
+        (service.approve(2, "admin"), "SIMULATION_REQUIRED"),
+    ]:
+        with pytest.raises(LifecycleError) as info:
+            await action
+        assert info.value.code == code
+    run = await simulated(fresh_engine, 2)
+    approved = await service.approve(2, "admin", "looks right")
+    assert approved.status.value == "approved"
+    assert (approved.events[-1].run_id, approved.events[-1].note) == (run, "looks right")
+    with pytest.raises(LifecycleError) as again:
+        await service.approve(2, "admin")
+    assert again.value.code == "RELEASE_NOT_DRAFT"
+    rejected = await service.reject(2, "admin", "changed my mind")
+    assert rejected.status.value == "rejected"
+    with pytest.raises(LifecycleError) as refused:
+        await service.activate_release(2, "admin")
+    assert refused.value.code == "RELEASE_NOT_APPROVED"
+
+
+async def test_s_7_13_a_draft_on_a_release_that_is_no_longer_active_is_stale(
+    fresh_engine: AsyncEngine,
+) -> None:
+    service = PolicyService(fresh_engine)
+    await load_seed(fresh_engine, SEED)
+    await service.apply([Change(Kind.POLICY, "p-test", "create", policy())], actor="a")
+    await service.apply([Change(Kind.POLICY, "p-other", "create", policy(id="p-other"))], actor="b")
+    other = await service.release_info(3)
+    assert (other.row.base_release_no, other.row.policy_refs.count("p-test@1")) == (
+        1,
+        0,
+    )  # independent drafts
+    await go_live(service, fresh_engine, 2)
+    await simulated(fresh_engine, 3)
+    await service.approve(3, "b")
+    with pytest.raises(LifecycleError) as info:
+        await service.activate_release(3, "b")
+    assert info.value.code == "RELEASE_STALE"
+    redrafted = await service.apply(
+        [Change(Kind.POLICY, "p-other", "upsert", policy(id="p-other"))], actor="b"
+    )
+    assert redrafted.release is None  # same content as the existing version: nothing new to draft
+    moved = await service.apply(
+        [Change(Kind.POLICY, "p-other", "update", policy(id="p-other", priority=7), base_version=1)],
+        actor="b",
+    )
+    assert moved.release is not None
+    info4 = await service.release_info(4)
+    assert info4.row.base_release_no == 2
+    assert {"p-test@1", "p-other@2"} <= set(info4.row.policy_refs)
 
 
 async def test_concurrent_updates_one_wins_the_other_gets_a_conflict(fresh_engine: AsyncEngine) -> None:

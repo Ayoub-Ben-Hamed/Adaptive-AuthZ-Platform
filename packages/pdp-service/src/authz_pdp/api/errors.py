@@ -41,6 +41,10 @@ class ErrorCode(StrEnum):
     RISK_UNAVAILABLE = "RISK_UNAVAILABLE"
     RATE_LIMITED = "RATE_LIMITED"
     IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT"
+    RELEASE_NOT_DRAFT = "RELEASE_NOT_DRAFT"
+    RELEASE_NOT_APPROVED = "RELEASE_NOT_APPROVED"
+    RELEASE_STALE = "RELEASE_STALE"
+    SIMULATION_REQUIRED = "SIMULATION_REQUIRED"
 
 
 class FieldError(BaseModel):
@@ -85,6 +89,10 @@ _STATUS = {
     ErrorCode.RISK_UNAVAILABLE: (503, "Risk state unavailable"),
     ErrorCode.RATE_LIMITED: (429, "Too many requests"),
     ErrorCode.IDEMPOTENCY_CONFLICT: (422, "Idempotency key reused with another request"),
+    ErrorCode.RELEASE_NOT_DRAFT: (409, "Release is not a draft"),
+    ErrorCode.RELEASE_NOT_APPROVED: (409, "Release is not approved"),
+    ErrorCode.RELEASE_STALE: (409, "Release drafted on a release that is no longer active"),
+    ErrorCode.SIMULATION_REQUIRED: (409, "Simulation required before approval"),
 }
 
 

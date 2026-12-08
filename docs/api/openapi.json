@@ -651,7 +651,11 @@
           "EVENT_IN_FUTURE",
           "RISK_UNAVAILABLE",
           "RATE_LIMITED",
-          "IDEMPOTENCY_CONFLICT"
+          "IDEMPOTENCY_CONFLICT",
+          "RELEASE_NOT_DRAFT",
+          "RELEASE_NOT_APPROVED",
+          "RELEASE_STALE",
+          "SIMULATION_REQUIRED"
         ],
         "title": "ErrorCode",
         "type": "string"
@@ -790,6 +794,49 @@
           "status"
         ],
         "title": "EventAccepted",
+        "type": "object"
+      },
+      "EventOut": {
+        "description": "One lifecycle event of a release.",
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          }
+        },
+        "required": [
+          "event",
+          "actor",
+          "at",
+          "run_id",
+          "note"
+        ],
+        "title": "EventOut",
         "type": "object"
       },
       "Exists": {
@@ -1640,11 +1687,22 @@
         "type": "object"
       },
       "ReleaseOut": {
-        "description": "One immutable release.",
+        "description": "One immutable release, its lifecycle status and history.",
         "properties": {
           "active": {
             "title": "Active",
             "type": "boolean"
+          },
+          "base_release_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Release No"
           },
           "condition_refs": {
             "items": {
@@ -1666,6 +1724,13 @@
             "title": "Created By",
             "type": "string"
           },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
           "notes": {
             "title": "Notes",
             "type": "string"
@@ -1680,6 +1745,10 @@
           "release_no": {
             "title": "Release No",
             "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
           }
         },
         "required": [
@@ -1690,7 +1759,10 @@
           "created_at",
           "created_by",
           "notes",
-          "active"
+          "active",
+          "base_release_no",
+          "status",
+          "events"
         ],
         "title": "ReleaseOut",
         "type": "object"
@@ -2467,7 +2539,7 @@
         "type": "string"
       },
       "WriteOut": {
-        "description": "A write result: the version now current and the release it activated (None if nothing changed).",
+        "description": "A write result: the version now current and the draft release it created (None if nothing changed).\nNothing is active until the draft is simulated, approved and activated (Module 7).",
         "properties": {
           "content_hash": {
             "title": "Content Hash",
@@ -2517,6 +2589,17 @@
             ],
             "title": "Release"
           },
+          "release_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Status"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -2531,6 +2614,7 @@
           "content_hash",
           "definition",
           "release",
+          "release_status",
           "generation"
         ],
         "title": "WriteOut",
@@ -3388,6 +3472,121 @@
           }
         ],
         "summary": "Get Condition Version",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/drafts": {
+      "post": {
+        "description": "Several changes in one draft release on top of the active release. 200 with no body if the changes\nchange nothing.",
+        "operationId": "create_draft_api_v1_admin_drafts_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ReleaseOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Create Draft Api V1 Admin Drafts Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Create Draft",
         "tags": [
           "admin"
         ]
@@ -4538,8 +4737,26 @@
     },
     "/api/v1/admin/releases": {
       "get": {
-        "description": "Newest releases first, with the active pointer.",
+        "description": "Newest releases first with status and history, and the active pointer; ``status`` filters.",
         "operationId": "list_releases_api_v1_admin_releases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4550,6 +4767,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -4563,9 +4790,127 @@
         ]
       }
     },
+    "/api/v1/admin/releases/{release_no}": {
+      "get": {
+        "description": "One release with its status and history.",
+        "operationId": "get_release_api_v1_admin_releases__release_no__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_no",
+            "required": true,
+            "schema": {
+              "title": "Release No",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Get Release",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/releases/{release_no}/activate": {
       "post": {
-        "description": "Rollback (or roll forward) by moving the pointer; the release is recompiled first.",
+        "description": "Activate an approved release whose base is still active (else 409 RELEASE_STALE), or roll back to\na previously active one. The release is recompiled from its exact versions first.",
         "operationId": "activate_release_api_v1_admin_releases__release_no__activate_post",
         "parameters": [
           {
@@ -4676,6 +5021,242 @@
           }
         ],
         "summary": "Activate Release",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/releases/{release_no}/approve": {
+      "post": {
+        "description": "A draft becomes approved; refused (409 SIMULATION_REQUIRED) without a finished simulation run of\nthe draft against its base release.",
+        "operationId": "approve_release_api_v1_admin_releases__release_no__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_no",
+            "required": true,
+            "schema": {
+              "title": "Release No",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Approve Release",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/releases/{release_no}/reject": {
+      "post": {
+        "description": "A draft or approved release is rejected for good.",
+        "operationId": "reject_release_api_v1_admin_releases__release_no__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_no",
+            "required": true,
+            "schema": {
+              "title": "Release No",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "adminBasic": []
+          }
+        ],
+        "summary": "Reject Release",
         "tags": [
           "admin"
         ]

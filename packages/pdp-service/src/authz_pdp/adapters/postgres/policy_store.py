@@ -10,12 +10,21 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import Table, func, select, text
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from authz_pdp.adapters.postgres.tables import named_conditions, policies, policy_releases, policy_state
+from authz_core.policy.lifecycle import ReleaseEvent, RunStatus
+from authz_pdp.adapters.postgres.tables import (
+    named_conditions,
+    policies,
+    policy_releases,
+    policy_state,
+    release_events,
+    simulation_runs,
+)
 
 # Arbitrary constant key of the transaction-level advisory lock that serializes PAP writers.
 WRITER_LOCK_KEY = 0x5041_5000
@@ -64,6 +73,19 @@ class ReleaseRow:
     created_at: datetime
     created_by: str
     notes: str
+    base_release_no: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class EventRow:
+    """One row of ``release_events``."""
+
+    release_no: int
+    event: ReleaseEvent
+    actor: str
+    at: datetime
+    run_id: UUID | None
+    note: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +205,7 @@ def _release(row: Any) -> ReleaseRow:
         created_at=row["created_at"],
         created_by=row["created_by"],
         notes=row["notes"],
+        base_release_no=row["base_release_no"],
     )
 
 
@@ -193,6 +216,7 @@ async def insert_release(
     condition_refs: list[str],
     actor: str,
     notes: str,
+    base_release_no: int | None = None,
 ) -> ReleaseRow:
     """Insert an immutable release; the number comes from the identity column."""
     digest = hashlib.sha256(
@@ -206,6 +230,7 @@ async def insert_release(
             content_hash=digest,
             created_by=actor,
             notes=notes,
+            base_release_no=base_release_no,
         )
         .returning(policy_releases)
     )
@@ -247,3 +272,55 @@ async def activate(conn: AsyncConnection, release_no: int, actor: str) -> StateR
     ).returning(policy_state)
     row = (await conn.execute(statement)).mappings().one()
     return StateRow(row["active_release_no"], row["generation"], row["activated_at"], row["activated_by"])
+
+
+async def add_event(
+    conn: AsyncConnection,
+    release_no: int,
+    event: ReleaseEvent,
+    actor: str,
+    *,
+    run_id: UUID | None = None,
+    note: str = "",
+) -> None:
+    """Append one lifecycle event (the table refuses UPDATE and DELETE)."""
+    await conn.execute(
+        insert(release_events).values(
+            release_no=release_no, event=event.value, actor=actor, run_id=run_id, note=note
+        )
+    )
+
+
+async def events(conn: AsyncConnection, release_nos: list[int]) -> dict[int, list[EventRow]]:
+    """Events of the given releases, oldest first, by release."""
+    e = release_events.c
+    query = select(release_events).where(e.release_no.in_(release_nos)).order_by(e.release_no, e.event_id)
+    out: dict[int, list[EventRow]] = {n: [] for n in release_nos}
+    for row in (await conn.execute(query)).mappings():
+        out[row["release_no"]].append(
+            EventRow(
+                row["release_no"],
+                ReleaseEvent(row["event"]),
+                row["actor"],
+                row["at"],
+                row["run_id"],
+                row["note"],
+            )
+        )
+    return out
+
+
+async def completed_run(conn: AsyncConnection, candidate: int, baseline: int | None) -> UUID | None:
+    """The newest finished simulation run of ``candidate`` against ``baseline``, if any."""
+    r = simulation_runs.c
+    query = (
+        select(r.run_id)
+        .where(r.candidate_release_no == candidate, r.status == RunStatus.DONE.value)
+        .order_by(r.finished_at.desc())
+        .limit(1)
+    )
+    query = query.where(
+        r.baseline_release_no.is_(None) if baseline is None else r.baseline_release_no == baseline
+    )
+    run_id: UUID | None = (await conn.execute(query)).scalar_one_or_none()
+    return run_id

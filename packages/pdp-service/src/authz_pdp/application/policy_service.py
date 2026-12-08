@@ -1,6 +1,9 @@
-"""PAP use cases: insert versions, compile the resulting set, store a release and activate it, atomically.
+"""PAP use cases: insert versions and store a draft release; approve, reject, activate, roll back.
 
-Nothing reaches the active release without compiling: a change that breaks compilation rolls back.
+A write produces a draft: the active release with exactly that write's changes, compiled before it is
+stored (a change that breaks compilation rolls back). Activation needs approval, approval needs a finished
+simulation run against the draft's base, and a draft whose base is no longer active is stale (Module 7,
+C10). The seed loader is the one bootstrap path that activates directly.
 """
 
 import dataclasses
@@ -14,9 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from authz_core.policy.compiled import CompiledRelease
 from authz_core.policy.compiler import CompileError, CompileIssue, VersionedPolicy, compile_release
+from authz_core.policy.lifecycle import ReleaseEvent, ReleaseStatus, status
 from authz_core.policy.model import NamedCondition, Policy, references
 from authz_pdp.adapters.postgres import policy_store as store
-from authz_pdp.adapters.postgres.policy_store import Kind, ReleaseRow, StateRow, StoredVersion
+from authz_pdp.adapters.postgres.policy_store import EventRow, Kind, ReleaseRow, StateRow, StoredVersion
 
 log = structlog.get_logger(__name__)
 
@@ -49,6 +53,14 @@ class StillReferencedError(PolicyServiceError):
         self.by = by
 
 
+class LifecycleError(PolicyServiceError):
+    """A release transition the lifecycle does not allow; ``code`` names the rule (Problem Details code)."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 class InvalidReleaseError(PolicyServiceError):
     """The resulting set of policies does not compile; nothing was stored."""
 
@@ -74,11 +86,22 @@ class Change:
 
 @dataclass(frozen=True, slots=True)
 class Published:
-    """What a write produced: the versions written (or kept) and the release activated, if any."""
+    """What a write produced: the versions written (or kept), the release stored (None if nothing changed),
+    the active pointer after it, and whether the release was activated (seed and activation only)."""
 
     versions: dict[tuple[Kind, str], StoredVersion]
     release: CompiledRelease | None
     state: StateRow | None
+    activated: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ReleaseInfo:
+    """A release with its derived status and lifecycle history."""
+
+    row: ReleaseRow
+    status: ReleaseStatus
+    events: list[EventRow]
 
 
 def dump(body: Body) -> dict[str, Any]:
@@ -92,6 +115,27 @@ def parse(kind: Kind, definition: dict[str, Any]) -> Body:
     return model.model_validate_json(json.dumps(definition))
 
 
+def _versions(refs: Sequence[str]) -> dict[str, int]:
+    """``["p1@3", ...]`` to ``{"p1": 3, ...}``."""
+    return {ref.rsplit("@", 1)[0]: int(ref.rsplit("@", 1)[1]) for ref in refs}
+
+
+def _refs(versions: dict[str, int]) -> list[str]:
+    return sorted(f"{item}@{version}" for item, version in versions.items())
+
+
+def _check_references(items: Sequence[StoredVersion], deleted: set[str]) -> None:
+    """A condition deleted by this write must not be referenced by anything left in the release."""
+    users: dict[str, list[str]] = {}
+    for stored in items:
+        tree = parse(stored.kind, stored.definition).condition
+        for name in references(tree) if tree is not None else ():
+            if name in deleted:
+                users.setdefault(name, []).append(stored.id)
+    for name, by in sorted(users.items()):
+        raise StillReferencedError(name, sorted(by))
+
+
 type ActivateHook = Callable[[CompiledRelease, int], object]
 
 
@@ -102,33 +146,77 @@ class PolicyService:
         self._engine = engine
         self._on_activate = on_activate
 
-    async def apply(self, changes: Sequence[Change], actor: str, notes: str = "") -> Published:
-        """Write the changes, then compile, store and activate the new release in the same transaction."""
+    async def apply(
+        self, changes: Sequence[Change], actor: str, notes: str = "", *, activate: bool = False
+    ) -> Published:
+        """Write the changes and store a draft release: the active release's refs with these changes
+        applied, compiled first. ``activate`` (seed loader only) also activates it, recorded as seeded."""
         async with self._engine.begin() as conn:
             await store.lock_writers(conn)
+            state = await store.get_state(conn)
+            base = await store.get_release(conn, state.active_release_no) if state else None
+            refs = {
+                Kind.POLICY: _versions(base.policy_refs if base else ()),
+                Kind.CONDITION: _versions(base.condition_refs if base else ()),
+            }
             written: dict[tuple[Kind, str], StoredVersion] = {}
-            changed = False
+            deleted: set[str] = set()
+            inserted = False
             for change in changes:
-                stored, inserted = await self._write(conn, change, actor)
+                stored, new = await self._write(conn, change, actor, refs[change.kind].get(change.item_id))
                 written[(change.kind, change.item_id)] = stored
-                changed |= inserted
-            if not changed:
-                return Published(written, None, await store.get_state(conn))
-            await self._check_references(conn)
-            compiled, policy_refs, condition_refs = await self._compile_latest(conn)
-            release = await store.insert_release(
-                conn, policy_refs=policy_refs, condition_refs=condition_refs, actor=actor, notes=notes
+                inserted |= new
+                if stored.deleted:
+                    refs[change.kind].pop(change.item_id, None)
+                    if change.kind is Kind.CONDITION:
+                        deleted.add(change.item_id)
+                else:
+                    refs[change.kind][change.item_id] = stored.version
+            policy_refs, condition_refs = _refs(refs[Kind.POLICY]), _refs(refs[Kind.CONDITION])
+            unchanged = (policy_refs, condition_refs) == (
+                sorted(base.policy_refs) if base else [],
+                sorted(base.condition_refs) if base else [],
             )
-            state = await store.activate(conn, release.release_no, actor)
+            if unchanged or not inserted:  # nothing new: the active release or an earlier draft has it
+                return Published(written, None, state)
+            policies = await store.versions_by_ref(conn, Kind.POLICY, tuple(policy_refs))
+            conditions = await store.versions_by_ref(conn, Kind.CONDITION, tuple(condition_refs))
+            _check_references([*policies, *conditions], deleted)
+            compiled = self._compile(policies, conditions)
+            release = await store.insert_release(
+                conn,
+                policy_refs=policy_refs,
+                condition_refs=condition_refs,
+                actor=actor,
+                notes=notes,
+                base_release_no=state.active_release_no if state else None,
+            )
+            if activate:
+                state = await store.activate(conn, release.release_no, actor)
+                await store.add_event(conn, release.release_no, ReleaseEvent.SEEDED, actor, note=notes)
+            else:
+                await store.add_event(conn, release.release_no, ReleaseEvent.CREATED, actor, note=notes)
         compiled = dataclasses.replace(compiled, release_no=release.release_no)
+        if activate and state is not None:
+            self._activated(compiled, state, actor)
+        else:
+            log.info(
+                "policy_release_drafted", release=release.release_no, base=release.base_release_no, by=actor
+            )
+        return Published(written, compiled, state, activated=activate)
+
+    def _activated(self, compiled: CompiledRelease, state: StateRow, actor: str) -> None:
         log.info(
-            "policy_release_activated", release=release.release_no, generation=state.generation, by=actor
+            "policy_release_activated", release=compiled.release_no, generation=state.generation, by=actor
         )
         if self._on_activate is not None:
             self._on_activate(compiled, state.generation)
-        return Published(written, compiled, state)
 
-    async def _write(self, conn: AsyncConnection, change: Change, actor: str) -> tuple[StoredVersion, bool]:
+    async def _write(
+        self, conn: AsyncConnection, change: Change, actor: str, in_base: int | None
+    ) -> tuple[StoredVersion, bool]:
+        """Insert a version unless the content already exists as the base's or the latest version; the
+        flag says whether a row was inserted."""
         current = await store.latest_version(conn, change.kind, change.item_id)
         live = current is not None and not current.deleted
         if change.mode == "create" and live:
@@ -144,8 +232,13 @@ class PolicyService:
             if change.body is None or change.body.id != change.item_id:
                 raise ValueError("body id must equal the item id")
             definition, deleted = dump(change.body), False
-            if live and current is not None and current.content_hash == store.content_hash(definition):
-                return current, False  # no change: no new version, no new release
+            digest = store.content_hash(definition)
+            if in_base is not None:
+                kept = await store.get_version(conn, change.kind, change.item_id, in_base)
+                if kept is not None and kept.content_hash == digest:
+                    return kept, False  # what the active release already has: no new version
+            if live and current is not None and current.content_hash == digest:
+                return current, False
         version = 1 if current is None else current.version + 1
         stored = await store.insert_version(
             conn,
@@ -158,28 +251,6 @@ class PolicyService:
         )
         return stored, True
 
-    async def _live(self, conn: AsyncConnection, kind: Kind) -> list[StoredVersion]:
-        return [v for v in await store.latest_versions(conn, kind) if not v.deleted]
-
-    async def _check_references(self, conn: AsyncConnection) -> None:
-        conditions = {v.id: v for v in await store.latest_versions(conn, Kind.CONDITION)}
-        users: dict[str, list[str]] = {}
-        for kind in (Kind.POLICY, Kind.CONDITION):
-            for stored in await self._live(conn, kind):
-                body = parse(kind, stored.definition)
-                tree = body.condition
-                for name in references(tree) if tree is not None else ():
-                    users.setdefault(name, []).append(stored.id)
-        for name, by in sorted(users.items()):
-            target = conditions.get(name)
-            if target is not None and target.deleted:
-                raise StillReferencedError(name, sorted(by))
-
-    async def _compile_latest(self, conn: AsyncConnection) -> tuple[CompiledRelease, list[str], list[str]]:
-        policies = await self._live(conn, Kind.POLICY)
-        conditions = await self._live(conn, Kind.CONDITION)
-        return self._compile(policies, conditions), [p.ref for p in policies], [c.ref for c in conditions]
-
     @staticmethod
     def _compile(policies: list[StoredVersion], conditions: list[StoredVersion]) -> CompiledRelease:
         try:
@@ -190,16 +261,77 @@ class PolicyService:
         except CompileError as exc:
             raise InvalidReleaseError(exc.issues) from None
 
-    async def activate_release(self, release_no: int, actor: str) -> Published:
-        """Rollback or roll forward to an existing release; it is recompiled first."""
+    async def approve(self, release_no: int, actor: str, note: str = "") -> ReleaseInfo:
+        """A draft becomes approved once a simulation of it against its base has finished."""
         async with self._engine.begin() as conn:
             await store.lock_writers(conn)
+            info = await self._info(conn, release_no)
+            if info.status is not ReleaseStatus.DRAFT:
+                raise LifecycleError("RELEASE_NOT_DRAFT", f"release {release_no} is {info.status.value}")
+            run = await store.completed_run(conn, release_no, info.row.base_release_no)
+            if run is None:
+                base = info.row.base_release_no
+                raise LifecycleError(
+                    "SIMULATION_REQUIRED",
+                    f"release {release_no} has no finished simulation against its base release {base}: "
+                    "run a compare or a replay first",
+                )
+            await store.add_event(conn, release_no, ReleaseEvent.APPROVED, actor, run_id=run, note=note)
+            return await self._info(conn, release_no)
+
+    async def reject(self, release_no: int, actor: str, note: str = "") -> ReleaseInfo:
+        """A draft or approved release is rejected for good (a new draft is the way forward)."""
+        async with self._engine.begin() as conn:
+            await store.lock_writers(conn)
+            info = await self._info(conn, release_no)
+            if info.status not in (ReleaseStatus.DRAFT, ReleaseStatus.APPROVED):
+                raise LifecycleError("RELEASE_NOT_DRAFT", f"release {release_no} is {info.status.value}")
+            await store.add_event(conn, release_no, ReleaseEvent.REJECTED, actor, note=note)
+            return await self._info(conn, release_no)
+
+    async def activate_release(self, release_no: int, actor: str) -> Published:
+        """Activate an approved release whose base is still active, or roll back to a superseded one (it
+        was approved once). The release is recompiled from its refs first: rollback is exact."""
+        async with self._engine.begin() as conn:
+            await store.lock_writers(conn)
+            info = await self._info(conn, release_no)
+            state = await store.get_state(conn)
             compiled = await self._compile_release(conn, release_no)
+            if info.status is ReleaseStatus.ACTIVE and state is not None:
+                return Published({}, compiled, state)
+            if info.status is ReleaseStatus.APPROVED:
+                active = state.active_release_no if state else None
+                if info.row.base_release_no != active:
+                    raise LifecycleError(
+                        "RELEASE_STALE",
+                        f"release {release_no} was drafted on release {info.row.base_release_no}, "
+                        f"the active release is {active}: draft the change again on the active release",
+                    )
+                event = ReleaseEvent.ACTIVATED
+            elif info.status is ReleaseStatus.SUPERSEDED:
+                event = ReleaseEvent.ROLLED_BACK
+            else:
+                raise LifecycleError(
+                    "RELEASE_NOT_APPROVED", f"release {release_no} is {info.status.value}, not approved"
+                )
             state = await store.activate(conn, release_no, actor)
-        log.info("policy_release_activated", release=release_no, generation=state.generation, by=actor)
-        if self._on_activate is not None:
-            self._on_activate(compiled, state.generation)
-        return Published({}, compiled, state)
+            await store.add_event(conn, release_no, event, actor)
+        self._activated(compiled, state, actor)
+        return Published({}, compiled, state, activated=True)
+
+    async def _info(self, conn: AsyncConnection, release_no: int) -> ReleaseInfo:
+        row = await store.get_release(conn, release_no)
+        if row is None:
+            raise NotFoundError(f"release {release_no} not found")
+        state = await store.get_state(conn)
+        history = (await store.events(conn, [release_no]))[release_no]
+        active = state is not None and state.active_release_no == release_no
+        return ReleaseInfo(row, status([e.event for e in history], active=active), history)
+
+    async def release_info(self, release_no: int) -> ReleaseInfo:
+        """One release with status and history."""
+        async with self._engine.connect() as conn:
+            return await self._info(conn, release_no)
 
     async def _compile_release(self, conn: AsyncConnection, release_no: int) -> CompiledRelease:
         release = await store.get_release(conn, release_no)
@@ -258,7 +390,17 @@ class PolicyService:
             raise NotFoundError(f"{kind.value} {item_id}@{version} not found")
         return stored
 
-    async def releases(self) -> tuple[list[ReleaseRow], StateRow | None]:
-        """Recent releases and the active pointer."""
+    async def releases(self) -> tuple[list[ReleaseInfo], StateRow | None]:
+        """Recent releases with status and history, and the active pointer."""
         async with self._engine.connect() as conn:
-            return await store.list_releases(conn), await store.get_state(conn)
+            rows, state = await store.list_releases(conn), await store.get_state(conn)
+            history = await store.events(conn, [r.release_no for r in rows])
+        active = state.active_release_no if state else None
+        return [
+            ReleaseInfo(
+                r,
+                status([e.event for e in history[r.release_no]], active=r.release_no == active),
+                history[r.release_no],
+            )
+            for r in rows
+        ], state

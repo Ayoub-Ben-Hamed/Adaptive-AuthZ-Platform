@@ -20,6 +20,7 @@ from authz_pdp.seed.loader import load_seed
 from authz_pdp.settings import Env, Settings
 
 from .conftest import PDP_DIR
+from .lifecycle import simulated
 
 NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 PASSWORD = "test-admin-password"
@@ -113,6 +114,19 @@ async def test_evaluate_with_trace(fresh_engine: AsyncEngine, redis_url: str) ->
         assert (unknown["result"], unknown["matched"]) == ("INDETERMINATE", ["g1-inactive-subject@1"])
 
 
+async def live(client: httpx.AsyncClient, engine: AsyncEngine, release: int) -> None:
+    """Draft to active through the API: activation and approval are refused until a run exists."""
+    refused = await client.post(f"{BASE}/releases/{release}/activate", headers=AUTH)
+    assert (refused.status_code, refused.json()["code"]) == (409, "RELEASE_NOT_APPROVED")
+    early = await client.post(f"{BASE}/releases/{release}/approve", content="{}", headers=JSON)
+    assert (early.status_code, early.json()["code"]) == (409, "SIMULATION_REQUIRED")
+    await simulated(engine, release)
+    approved = await client.post(f"{BASE}/releases/{release}/approve", content='{"note": "ok"}', headers=JSON)
+    assert (approved.status_code, approved.json()["status"]) == (200, "approved"), approved.text
+    activated = await client.post(f"{BASE}/releases/{release}/activate", headers=AUTH)
+    assert (activated.status_code, activated.json()["active_release"]) == (200, release), activated.text
+
+
 async def test_policy_lifecycle_through_the_api(fresh_engine: AsyncEngine, redis_url: str) -> None:
     await load_seed(fresh_engine, PDP_DIR / "seed")
     async with running(fresh_engine, url_of(fresh_engine), redis_url) as (app, client):
@@ -123,8 +137,11 @@ async def test_policy_lifecycle_through_the_api(fresh_engine: AsyncEngine, redis
         assert created.status_code == 201, created.text
         assert created.headers["ETag"] == '"1"'
         assert created.headers["Location"].endswith("/policies/p-sales-read-finance")
-        assert created.json()["release"] == 2
+        assert (created.json()["release"], created.json()["release_status"]) == (2, "draft")
         assert runtime.release is not None
+        assert runtime.release.release_no == 1  # a draft is not active
+        assert (await evaluate(client, GRACE_READS_FIN_042))["result"] == "NOT_APPLICABLE"
+        await live(client, fresh_engine, 2)
         assert runtime.release.release_no == 2
         assert (await evaluate(client, GRACE_READS_FIN_042))["result"] == "PERMIT"
 
@@ -140,6 +157,7 @@ async def test_policy_lifecycle_through_the_api(fresh_engine: AsyncEngine, redis
         disabled = await client.post(f"{url}/disable", headers=AUTH | {"If-Match": '"1"'})
         assert (disabled.status_code, disabled.json()["version"]) == (200, 2)
         assert disabled.json()["definition"]["enabled"] is False
+        await live(client, fresh_engine, disabled.json()["release"])
         assert (await evaluate(client, GRACE_READS_FIN_042))["result"] == "NOT_APPLICABLE"
         again = await client.post(f"{url}/disable", headers=AUTH | {"If-Match": '"2"'})
         assert (again.json()["version"], again.json()["release"]) == (2, None)  # no change, no release
@@ -176,6 +194,7 @@ async def test_s_2_53_rollback_and_a_second_instance_reloads(
         running(fresh_engine, url, redis_url) as (other_app, reader),
     ):
         await writer.post(f"{BASE}/policies", content=json.dumps(SALES_READS), headers=JSON)
+        await live(writer, fresh_engine, 2)
         other: PolicyRuntime = other_app.state.policy_runtime
         for _ in range(50):  # the reader learns about release 2 through its reloader only
             if other.release is not None and other.release.release_no == 2:
@@ -221,3 +240,34 @@ async def test_s_2_52_a_release_that_no_longer_compiles_keeps_the_previous_one(
         assert runtime.generation == 1
         ready = await client.get("/health/ready")
         assert ready.json()["components"]["policies"] == "UP"
+
+
+async def test_a_draft_with_several_changes(fresh_engine: AsyncEngine, redis_url: str) -> None:
+    await load_seed(fresh_engine, PDP_DIR / "seed")
+    async with running(fresh_engine, url_of(fresh_engine), redis_url) as (_, client):
+        changes = {
+            "notes": "sales may read finance, P5 limit unchanged",
+            "changes": [
+                {"kind": "policy", "id": "p-sales-read-finance", "mode": "create", "body": SALES_READS},
+                {"kind": "policy", "id": "p9-service-reporting", "mode": "delete", "base_version": 1},
+            ],
+        }
+        draft = await client.post(f"{BASE}/drafts", content=json.dumps(changes), headers=JSON)
+        assert draft.status_code == 201, draft.text
+        body = draft.json()
+        assert (body["release_no"], body["base_release_no"], body["status"]) == (2, 1, "draft")
+        assert "p-sales-read-finance@1" in body["policy_refs"]
+        assert not any(r.startswith("p9-service-reporting@") for r in body["policy_refs"])
+        assert [e["event"] for e in body["events"]] == ["created"]
+        drafts = (await client.get(f"{BASE}/releases?status=draft", headers=AUTH)).json()
+        assert [r["release_no"] for r in drafts["items"]] == [2]
+        nothing = {
+            "changes": [
+                {"kind": "policy", "id": "p-sales-read-finance", "mode": "upsert", "body": SALES_READS}
+            ]
+        }
+        same = await client.post(f"{BASE}/drafts", content=json.dumps(nothing), headers=JSON)
+        assert (same.status_code, same.json()) == (200, None)
+        bad = {"changes": [{"kind": "policy", "id": "p-x", "mode": "create"}]}
+        missing = await client.post(f"{BASE}/drafts", content=json.dumps(bad), headers=JSON)
+        assert (missing.status_code, missing.json()["code"]) == (422, "INVALID_POLICY")

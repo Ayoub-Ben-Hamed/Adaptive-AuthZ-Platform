@@ -117,7 +117,7 @@ async def load_policy_seed(service: PolicyService, seed: PolicySeed) -> Publishe
     """Insert a version only where the content changed; one release for the whole run, none if nothing did."""
     changes = [Change(Kind.CONDITION, c.id, "upsert", c) for c in seed.conditions]
     changes += [Change(Kind.POLICY, p.id, "upsert", p) for p in seed.policies]
-    return await service.apply(changes, actor="seed", notes="seed files")
+    return await service.apply(changes, actor="seed", notes="seed files", activate=True)
 
 
 async def _upsert(conn: AsyncConnection, table: Table, rows: list[dict[str, object]]) -> None:
