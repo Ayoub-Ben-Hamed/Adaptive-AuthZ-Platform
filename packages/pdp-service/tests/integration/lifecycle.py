@@ -10,7 +10,7 @@ from authz_pdp.adapters.postgres.tables import policy_releases, simulation_runs
 from authz_pdp.application.policy_service import PolicyService, Published
 
 
-async def simulated(engine: AsyncEngine, release_no: int) -> uuid.UUID:
+async def simulated(engine: AsyncEngine, release_no: int, rows: int = 56) -> uuid.UUID:
     """Record a finished compare run of ``release_no`` against its base, as the simulator will."""
     run_id = uuid.uuid4()
     async with engine.begin() as conn:
@@ -27,6 +27,7 @@ async def simulated(engine: AsyncEngine, release_no: int) -> uuid.UUID:
                 candidate_release_no=release_no,
                 baseline_release_no=base,
                 params={"request_set": "policy-scenarios"},
+                summary={"rows": rows, "changed": 0},
                 created_by="test",
                 finished_at=func.now(),
             )

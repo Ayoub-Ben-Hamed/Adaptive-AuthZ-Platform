@@ -1,0 +1,48 @@
+{% extends "sim_base.html" %}
+{% block title %}Releases{% endblock %}
+{% block body %}
+<div class="head">
+  <h1>Releases</h1>
+  <p class="lead muted">Active release {{ active if active else "none" }}, generation {{ generation if generation else "n/a" }}. A draft is approved after a compare or replay against its base, then activated while its base is still active. Activating a superseded release is a rollback.</p>
+</div>
+<p id="error" class="status critical" role="alert" hidden></p>
+<section class="card">
+<table>
+  <thead><tr><th>Release</th><th>Status</th><th>Base</th><th>Created</th><th>Notes</th><th>History</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for info in releases %}
+    <tr>
+      <td class="mono">{{ info.row.release_no }}</td>
+      <td><span class="status {{ {'active': 'good', 'approved': 'good', 'draft': 'warning', 'rejected': 'critical'}.get(info.status.value, '') }}"><span class="dot"></span>{{ info.status.value }}</span></td>
+      <td class="mono">{{ info.row.base_release_no if info.row.base_release_no else "" }}</td>
+      <td>{{ info.row.created_at | when }} <span class="muted">{{ info.row.created_by }}</span></td>
+      <td>{{ info.row.notes }}</td>
+      <td class="reasons">{% for e in info.events %}{{ e.event.value }}{% if e.note %} ({{ e.note }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td>
+        {% if info.status.value == "draft" %}
+          <button type="button" data-action="compare" data-release="{{ info.row.release_no }}">Compare</button>
+          <button type="button" data-action="approve" data-release="{{ info.row.release_no }}">Approve</button>
+          <button type="button" data-action="reject" data-release="{{ info.row.release_no }}">Reject</button>
+        {% elif info.status.value == "approved" %}
+          <button type="button" data-action="activate" data-release="{{ info.row.release_no }}">Activate</button>
+          <button type="button" data-action="reject" data-release="{{ info.row.release_no }}">Reject</button>
+        {% elif info.status.value == "superseded" %}
+          <button type="button" data-action="activate" data-release="{{ info.row.release_no }}">Roll back</button>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>
+<section class="card">
+  <h2>Replay audit history under a release</h2>
+  <form id="replay" class="filters">
+    <label>Candidate release <input name="candidate" type="number" min="1" required></label>
+    <label>From (UTC) <input name="from" type="datetime-local" required></label>
+    <label>To (UTC) <input name="to" type="datetime-local" required></label>
+    <label>Baseline (empty: each record's release) <input name="baseline" type="number" min="1"></label>
+    <button type="submit">Start replay</button>
+  </form>
+</section>
+{% endblock %}

@@ -53,9 +53,9 @@ def _seconds(value: float | None) -> str:
     return "n/a" if value is None else f"{value / 60:.1f} min" if value >= 120 else f"{value:.0f} s"
 
 
-def _when(value: str | None) -> str:
-    """ISO time from the store as ``2026-12-05 12:05:01`` (UTC, seconds)."""
-    return "" if not value else value.replace("T", " ")[:19]
+def _when(value: str | datetime | None) -> str:
+    """ISO time from the store, or a datetime, as ``2026-12-05 12:05:01`` (UTC, seconds)."""
+    return "" if not value else str(value).replace("T", " ")[:19]
 
 
 def _bucket(value: timedelta) -> str:

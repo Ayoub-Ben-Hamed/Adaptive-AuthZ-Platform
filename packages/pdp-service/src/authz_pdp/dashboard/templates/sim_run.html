@@ -1,0 +1,55 @@
+{% extends "sim_base.html" %}
+{% block title %}Run {{ run.run_id }}{% endblock %}
+{% block body %}
+<div class="head">
+  <h1>{{ run.kind.value | capitalize }} of release {{ run.candidate_release_no }}</h1>
+  <p class="lead muted">Baseline {{ run.baseline_release_no if run.baseline_release_no else "the release recorded in each record" }}. Status {{ run.status.value }}{% if run.error %}: {{ run.error }}{% endif %}.</p>
+</div>
+{% if summary %}
+<div class="tiles">
+  <div class="tile"><div class="label">Rows</div><div class="value">{{ summary.rows }}</div></div>
+  <div class="tile"><div class="label">Changed</div><div class="value">{{ summary.changed }}</div></div>
+  {% if run.kind.value == "replay" %}
+  <div class="tile"><div class="label">Fidelity</div><div class="value">{{ summary.reproduced }} / {{ summary.replayed }}</div><div class="sub muted">baseline reproduces the recorded decision</div></div>
+  <div class="tile"><div class="label">Not replayable</div><div class="value">{{ summary.not_replayable.values() | sum }}</div><div class="sub muted">{% for k, v in summary.not_replayable.items() %}{{ k }}: {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}</div></div>
+  <div class="tile"><div class="label">Reconstructed rows</div><div class="value">{{ summary.reconstructed_rows }}</div><div class="sub muted">{% for k, v in summary.reconstructed_paths.items() %}{{ k }} {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</div></div>
+  {% endif %}
+</div>
+<div class="grid">
+  <section class="card"><h2>Transitions (rows: baseline, columns: candidate)</h2>
+    <table class="num"><thead><tr><th></th>{% for e in effects %}<th class="num">{{ e }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in matrix %}<tr><th>{{ effects[loop.index0] }}</th>{% for n in row %}<td class="num">{{ n }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+  </section>
+  {% if run.kind.value == "replay" %}
+  <section class="card"><h2>Policies that explain the changes</h2>
+    <table class="num"><thead><tr><th>Policy</th><th>Changed</th></tr></thead><tbody>{% for p in summary.by_policy %}<tr><td class="mono">{{ p.policy }}</td><td>{{ p.changed }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="card"><h2>Users affected</h2>
+    <table class="num"><thead><tr><th>Subject</th><th>Changed</th></tr></thead><tbody>{% for s in summary.by_subject %}<tr><td>{{ s.subject }}</td><td>{{ s.changed }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section class="card"><h2>Resources affected</h2>
+    <table class="num"><thead><tr><th>Resource</th><th>Changed</th></tr></thead><tbody>{% for s in summary.by_resource %}<tr><td class="mono">{{ s.resource }}</td><td>{{ s.changed }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  {% else %}
+  <section class="card"><h2>Changed scenarios</h2><p class="mono">{{ summary.changed_ids | join(", ") or "none" }}</p>
+    <h2>Hand-written expectations not met by the candidate</h2><p class="mono">{{ summary.expectations_unmet | join(", ") or "none" }}</p></section>
+  {% endif %}
+</div>
+{% for transition, rows in samples.items() %}
+<section class="card"><h2>Samples {{ transition }}</h2>
+  <table><thead><tr><th>Decision</th><th>When</th><th>Subject</th><th>Resource</th><th>Baseline</th><th>Candidate</th><th>Culprits</th></tr></thead>
+  <tbody>{% for s in rows %}
+    <tr>
+      <td class="mono"><a href="/dashboard/decisions/{{ s.decision_id }}">{{ s.decision_id | truncate(13, true, "") }}</a></td>
+      <td>{{ s.decided_at | when }}</td><td>{{ s.subject }}</td><td class="mono">{{ s.resource }} {{ s.action }}</td>
+      <td>{{ s.baseline.decision }} <span class="reasons">{{ s.baseline.reasons | join(", ") }}</span></td>
+      <td>{{ s.candidate.decision }} <span class="reasons">{{ s.candidate.reasons | join(", ") }}</span></td>
+      <td class="mono">{{ s.culprits | join(", ") }}</td>
+    </tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endfor %}
+{% else %}
+<section class="card"><p>No report yet. Progress: {{ run.progress }}</p></section>
+{% endif %}
+{% endblock %}

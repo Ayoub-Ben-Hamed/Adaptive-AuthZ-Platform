@@ -19,10 +19,12 @@ from authz_pdp.application.policy_service import NotFoundError
 from authz_pdp.policy_sim.ports import HistoryFilter
 from authz_pdp.policy_sim.runs import Run, SimulationRuns
 from authz_pdp.policy_sim.service import CompareReport, DryRun, PolicySimulator, SimulationError
-from authz_pdp.security.admin import require_admin
+from authz_pdp.security.admin import refuse_cross_site, require_admin
 
 router = APIRouter(
-    prefix="/api/v1/admin/policy-sim", tags=["policy simulator"], dependencies=[Depends(require_admin)]
+    prefix="/api/v1/admin/policy-sim",
+    tags=["policy simulator"],
+    dependencies=[Depends(require_admin), Depends(refuse_cross_site)],
 )
 
 Actor = Annotated[str, Depends(require_admin)]

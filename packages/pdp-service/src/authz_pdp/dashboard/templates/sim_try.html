@@ -1,0 +1,47 @@
+{% extends "sim_base.html" %}
+{% block title %}Try a request{% endblock %}
+{% block body %}
+<div class="head">
+  <h1>Try a request</h1>
+  <p class="lead muted">The production decision step on today's attributes and live risk. Overrides turn it into a what-if; nothing is recorded or changed.</p>
+</div>
+<form id="try" class="grid">
+  <section class="card">
+    <h2><label for="request">Authorization request (JSON)</label></h2>
+    <textarea id="request" name="request" rows="18" class="mono" spellcheck="false">{{ example }}</textarea>
+  </section>
+  <section class="card">
+    <h2><label for="overrides">Attribute overrides (catalog path to value, null for missing)</label></h2>
+    <textarea id="overrides" name="overrides" rows="6" class="mono" spellcheck="false">{}</textarea>
+    <h2><label for="risk">Risk override (empty: live risk)</label></h2>
+    <textarea id="risk" name="risk" rows="3" class="mono" spellcheck="false" placeholder='{"level": "HIGH"} or {"score": 72, "projected_score": 20}'></textarea>
+    <div class="filters">
+      <label>Release (empty: active) <input id="release" name="release" type="number" min="1"></label>
+      <button type="submit">Evaluate</button>
+    </div>
+  </section>
+</form>
+<p id="error" class="status critical" role="alert" hidden></p>
+<section id="result" hidden>
+  <div class="tiles">
+    <div class="tile"><div class="label">Decision</div><div class="value" id="r-decision"></div><div class="sub muted" id="r-reasons"></div></div>
+    <div class="tile"><div class="label">Matrix step</div><div class="sub" id="r-step"></div></div>
+    <div class="tile"><div class="label">Risk</div><div class="value" id="r-risk"></div><div class="sub muted" id="r-risk-source"></div></div>
+    <div class="tile"><div class="label">Sensitivity, cache</div><div class="value" id="r-sensitivity"></div><div class="sub muted" id="r-cache"></div></div>
+  </div>
+  <div class="grid">
+    <section class="card wide"><h2>Policies of release <span id="r-release"></span></h2>
+      <table><thead><tr><th>Policy</th><th>Tier</th><th>Outcome</th><th>Truth</th><th>Leaves or reason skipped</th></tr></thead><tbody id="r-policies"></tbody></table>
+    </section>
+    <section class="card"><h2>Tiers</h2>
+      <table><thead><tr><th>Tier</th><th>Algorithm</th><th>Outcome</th><th>Final</th></tr></thead><tbody id="r-tiers"></tbody></table>
+    </section>
+    <section class="card"><h2>Risk rules</h2>
+      <table class="num"><thead><tr><th>Rule</th><th>Points</th></tr></thead><tbody id="r-rules"></tbody></table>
+    </section>
+    <section class="card wide"><h2>Attributes and their source</h2>
+      <table><thead><tr><th>Path</th><th>Value</th><th>Source</th></tr></thead><tbody id="r-attributes"></tbody></table>
+    </section>
+  </div>
+</section>
+{% endblock %}

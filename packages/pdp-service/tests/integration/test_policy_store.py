@@ -205,6 +205,10 @@ async def test_s_7_12_a_draft_needs_a_simulation_and_an_approval(fresh_engine: A
         with pytest.raises(LifecycleError) as info:
             await action
         assert info.value.code == code
+    await simulated(fresh_engine, 2, rows=0)  # a run that evaluated nothing is no evidence
+    with pytest.raises(LifecycleError) as empty:
+        await service.approve(2, "admin")
+    assert empty.value.code == "SIMULATION_REQUIRED"
     run = await simulated(fresh_engine, 2)
     approved = await service.approve(2, "admin", "looks right")
     assert approved.status.value == "approved"

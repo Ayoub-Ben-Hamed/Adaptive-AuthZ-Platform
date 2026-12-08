@@ -35,9 +35,11 @@ from authz_pdp.application.policy_service import (
     VersionConflictError,
     parse,
 )
-from authz_pdp.security.admin import require_admin
+from authz_pdp.security.admin import refuse_cross_site, require_admin
 
-router = APIRouter(prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+router = APIRouter(
+    prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(require_admin), Depends(refuse_cross_site)]
+)
 
 Actor = Annotated[str, Depends(require_admin)]
 

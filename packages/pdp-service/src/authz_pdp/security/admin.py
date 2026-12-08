@@ -73,6 +73,22 @@ def require_admin(request: Request) -> str:
     return user
 
 
+UNSAFE = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def refuse_cross_site(request: Request) -> None:
+    """FastAPI dependency of the admin APIs: a browser caches Basic credentials and would attach them to a
+    request another site makes it send (CSRF). Writes from a page of another origin are refused: the
+    browser says so in ``Sec-Fetch-Site`` or ``Origin``. Clients that are not browsers send neither."""
+    if request.method not in UNSAFE:
+        return
+    site = request.headers.get("sec-fetch-site")
+    origin = request.headers.get("origin")
+    own = f"{request.url.scheme}://{request.url.netloc}"
+    if site in ("cross-site", "same-site") or (origin is not None and origin != own):
+        raise ApiError(ErrorCode.FORBIDDEN, "admin writes must come from this origin")
+
+
 READER_CHALLENGE = {"WWW-Authenticate": 'Basic realm="authz-audit", charset="UTF-8"'}
 
 

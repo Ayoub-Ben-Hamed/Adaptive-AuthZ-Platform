@@ -217,9 +217,9 @@ class PolicySimulator:
         try:
             session = await self._risk.session(request.context.session_id)
             if session is None or session.user_id != request.subject.id:
-                return RiskView.unavailable(), "live", ReasonCode.SESSION_UNKNOWN, None
+                return RiskView.unavailable(), "not assessed", ReasonCode.SESSION_UNKNOWN, None
             if not session.active:
-                return RiskView.unavailable(), "live", ReasonCode.SESSION_ENDED, None
+                return RiskView.unavailable(), "not assessed", ReasonCode.SESSION_ENDED, None
             same = session.device_id == request.context.device_id
             session_device = (
                 device if same else await self._pip.device(session.device_id) if session.device_id else None

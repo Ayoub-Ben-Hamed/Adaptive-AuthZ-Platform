@@ -47,6 +47,7 @@ from authz_pdp.application.policy_service import PolicyService
 from authz_pdp.application.risk_service import RiskService
 from authz_pdp.audit.partitions import maintain
 from authz_pdp.dashboard import routes as dashboard_routes
+from authz_pdp.dashboard import simulator as simulator_pages
 from authz_pdp.logs import configure_logging
 from authz_pdp.policy_sim.ports import AuditReader, LiveRisk, PipReader, ReleaseReader
 from authz_pdp.policy_sim.runs import SimulationRuns
@@ -277,6 +278,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(audit_api.router)
     app.include_router(dashboard_routes.router)
+    app.include_router(simulator_pages.router)
     # CSS, the chart script and the vendored Chart.js only: no data, so no login needed to fetch them.
     app.mount(
         "/dashboard/static", StaticFiles(directory=dashboard_routes.STATIC_DIR), name="dashboard-static"

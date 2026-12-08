@@ -320,6 +320,8 @@ async def completed_run(conn: AsyncConnection, candidate: int, baseline: int | N
         .where(
             r.candidate_release_no == candidate,
             r.status == RunStatus.DONE.value,
+            # A run that evaluated nothing (a replay of an empty window) is no evidence for approval.
+            func.coalesce(r.summary["replayed"].as_integer(), r.summary["rows"].as_integer()) > 0,
             or_(against, and_(r.baseline_release_no.is_(None), r.kind == RunKind.REPLAY.value)),
         )
         .order_by(r.finished_at.desc())
