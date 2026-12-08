@@ -3,7 +3,7 @@
 
 import pytest
 
-from authz_core.decision.combiner import MATRIX, Outcome, RiskView, StepUpState, combine
+from authz_core.decision.combiner import MATRIX, Outcome, RiskView, Step, StepUpState, combine
 from authz_core.model.decision import StepUpObligation, TerminateSessionObligation
 from authz_core.model.enums import Acr, Effect, PolicyResult, ReasonCode, RiskLevel, Sensitivity
 from authz_core.policy.model import Tier
@@ -49,37 +49,46 @@ def test_matrix_is_the_documented_table() -> None:
 
 
 @pytest.mark.parametrize(
-    ("result", "tier", "reason"),
+    ("result", "tier", "reason", "step"),
     [
-        (PolicyResult.DENY, Tier.GUARDRAIL, R.GUARDRAIL_DENY),
-        (PolicyResult.DENY, Tier.STANDARD, R.POLICY_DENY),
-        (PolicyResult.INDETERMINATE, Tier.GUARDRAIL, R.POLICY_ERROR),
-        (PolicyResult.NOT_APPLICABLE, None, R.NO_APPLICABLE_POLICY),
-        (PolicyResult.NOT_EVALUATED, None, R.NO_APPLICABLE_POLICY),
+        (PolicyResult.DENY, Tier.GUARDRAIL, R.GUARDRAIL_DENY, Step.POLICY_DENY),
+        (PolicyResult.DENY, Tier.STANDARD, R.POLICY_DENY, Step.POLICY_DENY),
+        (PolicyResult.INDETERMINATE, Tier.GUARDRAIL, R.POLICY_ERROR, Step.POLICY_ERROR),
+        (PolicyResult.NOT_APPLICABLE, None, R.NO_APPLICABLE_POLICY, Step.NO_APPLICABLE_POLICY),
+        (PolicyResult.NOT_EVALUATED, None, R.NO_APPLICABLE_POLICY, Step.NO_APPLICABLE_POLICY),
     ],
 )
-def test_steps_1_to_3_only_permit_continues(result: PolicyResult, tier: Tier | None, reason: R) -> None:
+def test_steps_1_to_3_only_permit_continues(
+    result: PolicyResult, tier: Tier | None, reason: R, step: Step
+) -> None:
     for level in L:  # even LOW risk cannot help
-        assert combine(policy(result, tier), risk(level), S.LOW, PWD) == Outcome(D, (reason,))
+        assert combine(policy(result, tier), risk(level), S.LOW, PWD) == Outcome(D, (reason,), step=step)
 
 
 def test_step_4_critical_denies_and_terminates_even_with_fresh_mfa() -> None:
     out = combine(policy(), risk(L.CRITICAL, L.LOW), S.LOW, StepUpState(Acr.MFA, 10, True))
-    assert out == Outcome(D, (R.POLICY_PERMIT, R.RISK_CRITICAL), (TerminateSessionObligation(),))
+    assert out == Outcome(
+        D, (R.POLICY_PERMIT, R.RISK_CRITICAL), (TerminateSessionObligation(),), step=Step.RISK_CRITICAL
+    )
 
 
 def test_step_6_step_up_only_if_the_projection_is_acceptable() -> None:
     reduces = combine(policy(), risk(L.HIGH, L.LOW), S.HIGH, PWD)
     assert (reduces.decision, reduces.reasons) == (U, (R.POLICY_PERMIT, R.STEP_UP_REDUCES_RISK))
     stays = combine(policy(), risk(L.HIGH, L.HIGH), S.HIGH, PWD)
-    assert stays == Outcome(D, (R.POLICY_PERMIT, R.RISK_TOO_HIGH_FOR_SENSITIVITY))
+    assert stays == Outcome(D, (R.POLICY_PERMIT, R.RISK_TOO_HIGH_FOR_SENSITIVITY), step=Step.MATRIX_DENY)
     none = combine(policy(), risk(L.HIGH, None), S.HIGH, PWD)
     assert none.decision is D
 
 
 def test_step_7_policy_obligation_turns_allow_into_step_up() -> None:
     out = combine(policy(step_up=900), risk(L.LOW), S.HIGH, PWD)
-    assert out == Outcome(U, (R.POLICY_PERMIT, R.POLICY_REQUIRES_STEP_UP), (StepUpObligation(max_age=900),))
+    assert out == Outcome(
+        U,
+        (R.POLICY_PERMIT, R.POLICY_REQUIRES_STEP_UP),
+        (StepUpObligation(max_age=900),),
+        step=Step.STEP_UP_REQUIRED,
+    )
 
 
 @pytest.mark.parametrize(
@@ -119,7 +128,9 @@ def test_risk_unavailable_is_high_without_projection() -> None:
         (R.POLICY_PERMIT, R.RISK_UNAVAILABLE, R.RISK_REQUIRES_STEP_UP),
     )
     high = combine(policy(), RiskView.unavailable(), S.HIGH, StepUpState(Acr.MFA, 60, True))
-    assert high == Outcome(D, (R.POLICY_PERMIT, R.RISK_UNAVAILABLE, R.RISK_TOO_HIGH_FOR_SENSITIVITY))
+    assert high == Outcome(
+        D, (R.POLICY_PERMIT, R.RISK_UNAVAILABLE, R.RISK_TOO_HIGH_FOR_SENSITIVITY), step=Step.MATRIX_DENY
+    )
 
 
 def test_advice_is_kept() -> None:

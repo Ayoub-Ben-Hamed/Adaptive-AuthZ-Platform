@@ -10,7 +10,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from authz_core.decision.cacheability import TIME_ATTRIBUTES, cacheability, time_independent
-from authz_core.decision.combiner import Outcome, RiskView
+from authz_core.decision.combiner import Outcome, RiskView, Step
 from authz_core.model.enums import Effect, PolicyResult, ReasonCode, RiskLevel, Sensitivity
 from authz_core.pip.attributes import Attributes
 from authz_core.policy.codec import decode_attributes
@@ -100,7 +100,7 @@ def test_only_the_clock_attributes_are_removed() -> None:
     assert TIME_ATTRIBUTES == ("env.time", "env.auth_age_seconds")
 
 
-ALLOW = Outcome(Effect.ALLOW, (ReasonCode.POLICY_PERMIT,))
+ALLOW = Outcome(Effect.ALLOW, (ReasonCode.POLICY_PERMIT,), step=Step.MATRIX_ALLOW)
 
 
 def verdict(
@@ -134,8 +134,14 @@ def test_a_plain_allow_is_cacheable() -> None:
 @pytest.mark.parametrize(
     ("changes", "reason"),
     [
-        ({"outcome": Outcome(Effect.STEP_UP, (ReasonCode.POLICY_PERMIT,))}, "step-up decisions"),
-        ({"outcome": Outcome(Effect.ALLOW, (ReasonCode.STEP_UP_SATISFIED,))}, "satisfied by an MFA"),
+        (
+            {"outcome": Outcome(Effect.STEP_UP, (ReasonCode.POLICY_PERMIT,), step=Step.STEP_UP_REQUIRED)},
+            "step-up decisions",
+        ),
+        (
+            {"outcome": Outcome(Effect.ALLOW, (ReasonCode.STEP_UP_SATISFIED,), step=Step.STEP_UP_SATISFIED)},
+            "satisfied by an MFA",
+        ),
         ({"sensitivity": Sensitivity.HIGH}, "HIGH sensitivity"),
         ({"available": False}, "risk unavailable"),
         ({"level": RiskLevel.HIGH}, "risk HIGH or CRITICAL"),
@@ -159,4 +165,7 @@ def test_break_glass_tier_without_the_request_flag_is_also_refused() -> None:
 def test_a_cached_deny_is_allowed_when_safe() -> None:
     attrs = bag("X-03")
     assert evaluate(RELEASE, attrs).result is PolicyResult.DENY
-    assert verdict(Outcome(Effect.DENY, (ReasonCode.GUARDRAIL_DENY,)), case_id="X-03")[0] is True
+    assert (
+        verdict(Outcome(Effect.DENY, (ReasonCode.GUARDRAIL_DENY,), step=Step.POLICY_DENY), case_id="X-03")[0]
+        is True
+    )

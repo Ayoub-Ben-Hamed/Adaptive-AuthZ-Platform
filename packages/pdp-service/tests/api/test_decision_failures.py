@@ -70,7 +70,7 @@ async def test_an_evaluator_bug_is_a_500_that_says_deny(monkeypatch: pytest.Monk
     def broken(*args: Any) -> Any:
         raise RuntimeError("secret detail that must not leak")
 
-    monkeypatch.setattr("authz_pdp.application.decision_service.evaluate", broken)
+    monkeypatch.setattr("authz_pdp.application.decision_service.decide", broken)
     pdp = Pdp()
     await pdp.login("alice")
     response = await pdp.post(pdp.body(*ALICE_FIN_042))

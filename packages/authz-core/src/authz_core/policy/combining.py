@@ -1,6 +1,7 @@
 """Combining algorithms and the tier combiner that turns a compiled release and a bag into a policy result."""
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from enum import StrEnum
 
 from authz_core.model.decision import StepUpObligation
@@ -9,7 +10,14 @@ from authz_core.pip.attributes import AttributeValue
 from authz_core.policy.compiled import CompiledPolicy, CompiledRelease
 from authz_core.policy.evaluator import evaluate_policy
 from authz_core.policy.model import PolicyEffect, Tier
-from authz_core.policy.trace import EvaluationResult, Outcome, PolicyTrace
+from authz_core.policy.trace import (
+    EvaluationResult,
+    Outcome,
+    PolicyTrace,
+    SkippedPolicy,
+    SkipReason,
+    TierTrace,
+)
 
 
 class Algorithm(StrEnum):
@@ -79,58 +87,97 @@ def evaluate_set(
     return ALGORITHMS[algorithm](t.outcome for t in traces), traces
 
 
-def evaluate(release: CompiledRelease, attrs: Mapping[str, AttributeValue]) -> EvaluationResult:
+_TIER_ALGORITHM = {
+    Tier.GUARDRAIL: Algorithm.DENY_OVERRIDES,
+    Tier.STANDARD: Algorithm.DENY_OVERRIDES,
+    Tier.BREAK_GLASS: Algorithm.PERMIT_OVERRIDES,
+}
+
+
+def _final(tier: Tier, outcome: Outcome) -> bool:
+    """Does this tier's outcome end the evaluation (ADR-011)?"""
+    if tier is Tier.GUARDRAIL:
+        return outcome in (Outcome.DENY, Outcome.INDETERMINATE_D)
+    return outcome is not Outcome.NOT_APPLICABLE
+
+
+def evaluate(
+    release: CompiledRelease, attrs: Mapping[str, AttributeValue], *, explain: bool = False
+) -> EvaluationResult:
     """The tier combiner of ADR-011 with the extended deny-overrides of ADR-033.
 
     1. GUARDRAIL: a DENY or an INDETERMINATE_D is final.
     2. STANDARD, deny-overrides: anything but NOT_APPLICABLE is final.
     3. BREAK_GLASS, permit-overrides: only when STANDARD was NOT_APPLICABLE and ``env.break_glass`` is true.
     4. Nothing applies: NOT_APPLICABLE (the combiner of Module 4 makes it DENY).
+
+    ``explain`` adds the policies that did not take part and the tier outcomes; it never changes the result
+    (a property test checks it). Production passes False: the hot path pays nothing for it.
     """
     tiers = release.candidates(
         _target(attrs, "resource.type", ResourceType), _target(attrs, "action", Action)
     )
     trace: list[PolicyTrace] = []
-
-    guardrails = tiers.get(Tier.GUARDRAIL, ())
-    guard_traces = [evaluate_policy(p, attrs) for p in guardrails]
-    trace += guard_traces
-    guard = deny_overrides(t.outcome for t in guard_traces)
-    if guard in (Outcome.DENY, Outcome.INDETERMINATE_D):
-        return _result(
-            release, tier=Tier.GUARDRAIL, outcome=guard, policies=guardrails, traces=guard_traces, trace=trace
-        )
-
-    standard = tiers.get(Tier.STANDARD, ())
-    standard_traces = [evaluate_policy(p, attrs) for p in standard]
-    trace += standard_traces
-    outcome = deny_overrides(t.outcome for t in standard_traces)
-    if outcome is not Outcome.NOT_APPLICABLE:
-        return _result(
-            release,
-            tier=Tier.STANDARD,
-            outcome=outcome,
-            policies=standard,
-            traces=standard_traces,
-            trace=trace,
-        )
-
-    if attrs.get("env.break_glass") is True:
-        glass = tiers.get(Tier.BREAK_GLASS, ())
-        glass_traces = [evaluate_policy(p, attrs) for p in glass]
-        trace += glass_traces
-        outcome = permit_overrides(t.outcome for t in glass_traces)
-        if outcome is not Outcome.NOT_APPLICABLE:
-            return _result(
-                release,
-                tier=Tier.BREAK_GLASS,
-                outcome=outcome,
-                policies=glass,
-                traces=glass_traces,
-                trace=trace,
+    tier_traces: list[TierTrace] = []
+    decided: EvaluationResult | None = None
+    for tier in (Tier.GUARDRAIL, Tier.STANDARD, Tier.BREAK_GLASS):
+        if tier is Tier.BREAK_GLASS and attrs.get("env.break_glass") is not True:
+            continue
+        policies = tiers.get(tier, ())
+        traces = [evaluate_policy(p, attrs) for p in policies]
+        trace += traces
+        outcome = ALGORITHMS[_TIER_ALGORITHM[tier]](t.outcome for t in traces)
+        final = _final(tier, outcome)
+        tier_traces.append(TierTrace(tier, _TIER_ALGORITHM[tier].value, outcome, final))
+        if final:
+            decided = _result(
+                release, tier=tier, outcome=outcome, policies=policies, traces=traces, trace=trace
             )
+            break
+    if decided is None:
+        decided = EvaluationResult(
+            PolicyResult.NOT_APPLICABLE, None, (), (), (), tuple(trace), release.release_no
+        )
+    if not explain:
+        return decided
+    return replace(
+        decided,
+        skipped=_skipped(release, tiers, trace, attrs),
+        tiers=_tier_rows(tier_traces),
+    )
 
-    return EvaluationResult(PolicyResult.NOT_APPLICABLE, None, (), (), (), tuple(trace), release.release_no)
+
+def _skipped(
+    release: CompiledRelease,
+    tiers: Mapping[Tier, Sequence[CompiledPolicy]],
+    trace: Sequence[PolicyTrace],
+    attrs: Mapping[str, AttributeValue],
+) -> tuple[SkippedPolicy, ...]:
+    evaluated = {t.policy for t in trace}
+    candidates = {p.ref for ps in tiers.values() for p in ps}
+    out: list[SkippedPolicy] = []
+    for policy in release.policies:
+        if policy.ref in evaluated:
+            continue
+        if not policy.enabled:
+            reason = SkipReason.DISABLED
+        elif policy.ref not in candidates:
+            reason = SkipReason.TARGET
+        elif policy.tier is Tier.BREAK_GLASS and attrs.get("env.break_glass") is not True:
+            reason = SkipReason.BREAK_GLASS_NOT_REQUESTED
+        else:
+            reason = SkipReason.EARLIER_TIER_DECIDED
+        out.append(SkippedPolicy(policy.ref, policy.tier, reason))
+    return tuple(out)
+
+
+def _tier_rows(reached: Sequence[TierTrace]) -> tuple[TierTrace, ...]:
+    """All three tiers; the ones not reached have no outcome."""
+    seen = {t.tier: t for t in reached}
+    return tuple(
+        seen.get(tier, TierTrace(tier, _TIER_ALGORITHM[tier].value, None, False))
+        for tier in (Tier.GUARDRAIL, Tier.STANDARD, Tier.BREAK_GLASS)
+    )
 
 
 def _target[E: StrEnum](attrs: Mapping[str, AttributeValue], path: str, enum: type[E]) -> E:

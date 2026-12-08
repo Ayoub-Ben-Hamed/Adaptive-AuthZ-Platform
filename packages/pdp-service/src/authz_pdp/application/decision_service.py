@@ -14,13 +14,12 @@ import structlog
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
-from authz_core.decision.cacheability import cacheability
-from authz_core.decision.combiner import Outcome, RiskView, StepUpState, combine
+from authz_core.decision.combiner import Outcome, RiskView
+from authz_core.decision.pipeline import decide
 from authz_core.model import (
     AuthEvent,
     AuthEventType,
     AuthorizationRequest,
-    Channel,
     Decision,
     Device,
     Effect,
@@ -36,7 +35,6 @@ from authz_core.model import (
 from authz_core.pip import build_attributes
 from authz_core.pip.ipintel import IpIntelligence
 from authz_core.pip.ports import DeviceRegistry, ResourceSource, SubjectSource
-from authz_core.policy.combining import evaluate
 from authz_pdp.adapters.postgres.audit import Submission
 from authz_pdp.application.caches import Caches, request_hash
 from authz_pdp.application.policy_runtime import PolicyRuntime
@@ -244,35 +242,17 @@ class PdpDecisionService:
                 return cached.model_copy(update={"decision_id": decision_id, "risk": _summary(trace)})
 
         attrs = build_attributes(request, subject, resource, device, now, network=trace.network)
-        result = evaluate(release, attrs)
-        trace.evaluation = result
-        auth_age = attrs.get("env.auth_age_seconds")
-        state = StepUpState(
-            request.context.acr,
-            auth_age if isinstance(auth_age, int) and not isinstance(auth_age, bool) else 0,
-            possible=subject is not None and subject.mfa_enrolled and request.context.channel is Channel.WEB,
-        )
-        trace.step_up = state
-        outcome = combine(result, risk, sensitivity, state)
+        step = decide(attrs, release, risk)
+        trace.evaluation, trace.step_up, trace.cache = step.evaluation, step.step_up, step.cache.reason
         decision = self._decision(
             decision_id=decision_id,
-            outcome=outcome,
-            result=result.result,
-            matched=result.matched,
+            outcome=step.outcome,
+            result=step.evaluation.result,
+            matched=step.evaluation.matched,
             release=release.release_no,
             trace=trace,
         )
-        verdict = cacheability(
-            outcome,
-            result,
-            risk,
-            sensitivity,
-            break_glass_requested=request.context.break_glass,
-            release=release,
-            attrs=attrs,
-        )
-        trace.cache = verdict.reason
-        if verdict.cacheable and key is not None:
+        if step.cache.cacheable and key is not None:
             await self._quietly(self._caches.put_decision(key, decision))
         return decision
 

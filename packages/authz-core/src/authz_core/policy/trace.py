@@ -67,6 +67,34 @@ class PolicyTrace:
     error: str | None = None
 
 
+class SkipReason(StrEnum):
+    """Why a policy of the release was not evaluated for a request (``evaluate(..., explain=True)``)."""
+
+    DISABLED = "disabled"
+    TARGET = "target does not match"
+    EARLIER_TIER_DECIDED = "an earlier tier decided"
+    BREAK_GLASS_NOT_REQUESTED = "break-glass not requested"
+
+
+@dataclass(frozen=True, slots=True)
+class SkippedPolicy:
+    """A policy of the release that did not take part, and why: the short-circuit is shown, not hidden."""
+
+    policy: str
+    tier: Tier
+    reason: SkipReason
+
+
+@dataclass(frozen=True, slots=True)
+class TierTrace:
+    """One tier: its algorithm, its combined outcome (None if not reached) and whether it was final."""
+
+    tier: Tier
+    algorithm: str
+    outcome: Outcome | None
+    final: bool
+
+
 @dataclass(frozen=True, slots=True)
 class EvaluationResult:
     """Policy result of one request: what the combiner (Module 4) needs, plus the explanation."""
@@ -78,3 +106,7 @@ class EvaluationResult:
     advice: tuple[str, ...]
     trace: tuple[PolicyTrace, ...] = field(default=())
     release: int | None = None
+    skipped: tuple[SkippedPolicy, ...] = ()
+    """Only with ``explain=True``: every policy of the release outside ``trace``."""
+    tiers: tuple[TierTrace, ...] = ()
+    """Only with ``explain=True``: the three tiers in order."""
