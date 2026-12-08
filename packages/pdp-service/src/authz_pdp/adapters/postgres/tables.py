@@ -35,6 +35,7 @@ from authz_core.model import (
     RiskLevel,
     Sensitivity,
 )
+from authz_core.policy.lifecycle import ReleaseEvent, RunKind, RunStatus
 
 metadata = MetaData(
     naming_convention={
@@ -166,7 +167,10 @@ policy_releases = Table(
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("created_by", Text, nullable=False),
     Column("notes", Text, nullable=False, server_default=""),
+    Column("base_release_no", Integer, ForeignKey("policy_releases.release_no")),
 )
+"""``base_release_no``: the release that was active when this one was drafted (Module 7). Activation is
+refused unless the base is still active, so a draft never silently undoes a change made meanwhile."""
 
 policy_state = Table(
     "policy_state",
@@ -264,3 +268,43 @@ audit_chain_anchors = Table(
     Column("recorded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 """Where each writer's chain continues after retention dropped a partition: verify starts from here."""
+
+simulation_runs = Table(
+    "simulation_runs",
+    metadata,
+    Column("run_id", UUID(as_uuid=True), primary_key=True),
+    Column("kind", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("candidate_release_no", Integer, ForeignKey("policy_releases.release_no"), nullable=False),
+    Column("baseline_release_no", Integer, ForeignKey("policy_releases.release_no")),
+    Column("params", JSONB, nullable=False),
+    Column("progress", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("summary", JSONB),
+    Column("samples", JSONB),
+    Column("error", Text),
+    Column("created_by", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("started_at", DateTime(timezone=True)),
+    Column("finished_at", DateTime(timezone=True)),
+    CheckConstraint(_one_of("kind", RunKind), name="kind"),
+    CheckConstraint(_one_of("status", RunStatus), name="status"),
+    Index("ix_simulation_runs_created_at", "created_at"),
+)
+"""A compare or replay of a candidate release against a baseline: parameters, progress, impact report.
+The policy simulator's only write path (Module 7, C3)."""
+
+release_events = Table(
+    "release_events",
+    metadata,
+    Column("event_id", BigInteger, Identity(always=True), primary_key=True),
+    Column("release_no", Integer, ForeignKey("policy_releases.release_no"), nullable=False),
+    Column("event", Text, nullable=False),
+    Column("actor", Text, nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("run_id", UUID(as_uuid=True), ForeignKey("simulation_runs.run_id")),
+    Column("note", Text, nullable=False, server_default=""),
+    CheckConstraint(_one_of("event", ReleaseEvent), name="event"),
+    Index("ix_release_events_release_no_event_id", "release_no", "event_id"),
+)
+"""Insert-only lifecycle history of releases (triggers refuse UPDATE, DELETE, TRUNCATE); a release's
+status is derived from it by ``authz_core.policy.lifecycle.status``."""
