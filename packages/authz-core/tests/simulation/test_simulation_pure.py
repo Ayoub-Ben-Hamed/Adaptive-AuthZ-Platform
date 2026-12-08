@@ -265,10 +265,8 @@ def test_s_7_08_replay_uses_the_recorded_risk() -> None:
 def test_records_that_cannot_be_replayed() -> None:
     failure = detail_for("D-20") | {"combining": None}
     assert read_record(RecordedDecision(uuid.uuid4(), AT, "DENY", 1, False, failure)) is NotReplayable.FAILURE
-    assert (
-        read_record(RecordedDecision(uuid.uuid4(), AT, "DENY", None, False, failure))
-        is NotReplayable.NO_RELEASE
-    )
+    unreleased = RecordedDecision(uuid.uuid4(), AT, "DENY", None, False, detail_for("D-20"))
+    assert read_record(unreleased) is NotReplayable.NO_RELEASE
     hit = RecordedDecision(uuid.uuid4(), AT, "ALLOW", 1, True, detail_for("D-20") | {"attributes_used": {}})
     assert read_record(hit) is NotReplayable.ORIGIN_MISSING
     broken = detail_for("D-20") | {"attributes_used": {"resource.amount": "lots"}}

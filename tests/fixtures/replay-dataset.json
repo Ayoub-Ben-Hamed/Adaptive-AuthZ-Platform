@@ -1,0 +1,67 @@
+{
+  "description": "Module 7 replay fixture (S-7-07). The requests are decided through /authorize on the seed release at a frozen clock, then replayed under a candidate that lowers P5's limit from 5000.00 to 250.00. Every expected value below is written by hand from the seed policies, not computed by the code under test.",
+  "now": "2026-11-23T09:00:00Z",
+  "logins": [
+    {"user": "alice", "device": "dev-alice-laptop"},
+    {"user": "bob", "device": "dev-bob-laptop"}
+  ],
+  "candidate": {
+    "policy": "p5-expense-approve-manager",
+    "change": "resource.amount lte 5000.00 becomes lte 250.00"
+  },
+  "requests": [
+    {
+      "id": "R1",
+      "subject": "bob", "type": "expense", "resource": "exp-1001", "action": "approve",
+      "recorded": "ALLOW", "replayed": "DENY",
+      "why": "300.00 EUR by the owner's manager: P5 permits at 5000.00, nothing permits at 250.00 (P6 needs a director and more than 5000.00)"
+    },
+    {
+      "id": "R2",
+      "subject": "bob", "type": "expense", "resource": "exp-1001", "action": "approve",
+      "recorded": "ALLOW", "replayed": "DENY",
+      "why": "the same request again: a cache hit, replayed with its origin's attributes"
+    },
+    {
+      "id": "R3",
+      "subject": "alice", "type": "document", "resource": "fin-042", "action": "read",
+      "recorded": "ALLOW", "replayed": "ALLOW",
+      "why": "P2, untouched by the change"
+    },
+    {
+      "id": "R4",
+      "subject": "bob", "type": "expense", "resource": "exp-1002", "action": "approve",
+      "recorded": "STEP_UP", "replayed": "STEP_UP",
+      "why": "7200.00 EUR: P6 (director, step-up 900 s) in both releases; P5 never applied"
+    },
+    {
+      "id": "R5",
+      "subject": "carol", "type": "document", "resource": "fin-042", "action": "read",
+      "recorded": "DENY", "replayed": null,
+      "why": "no session (SESSION_UNKNOWN): nothing was evaluated, not replayable"
+    },
+    {
+      "id": "R6",
+      "subject": "alice", "type": "document", "resource": "hr-policy-12", "action": "read",
+      "recorded": "DENY", "replayed": "DENY",
+      "why": "G6 guardrail in both releases"
+    },
+    {
+      "id": "R7",
+      "subject": "bob", "type": "document", "resource": "fin-900", "action": "read",
+      "recorded": "STEP_UP", "replayed": "STEP_UP",
+      "why": "HIGH document: P3 permits with step-up in both releases; never cached"
+    }
+  ],
+  "expected": {
+    "rows": 7,
+    "replayed": 6,
+    "changed": 2,
+    "reproduced": 6,
+    "not_replayable": {"decided by a failure, nothing was evaluated": 1},
+    "transitions": {"ALLOW->DENY": 2, "ALLOW->ALLOW": 1, "STEP_UP->STEP_UP": 2, "DENY->DENY": 1},
+    "by_subject": [{"subject": "bob", "changed": 2}],
+    "by_resource": [{"resource": "expense:exp-1001", "changed": 2}],
+    "by_policy": [{"policy": "p5-expense-approve-manager", "changed": 2}]
+  }
+}

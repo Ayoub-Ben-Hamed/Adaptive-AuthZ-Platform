@@ -101,6 +101,8 @@ class ReplayInputs:
 def read_record(record: RecordedDecision) -> ReplayInputs | NotReplayable:
     """Parse a record into replay inputs, or say why it cannot be replayed."""
     detail = record.detail
+    if not record.cache_hit and detail.get("combining") is None:
+        return NotReplayable.FAILURE  # session, attribute, deadline or release failures evaluate nothing
     if record.release_no is None:
         return NotReplayable.NO_RELEASE
     if record.cache_hit:
@@ -108,8 +110,6 @@ def read_record(record: RecordedDecision) -> ReplayInputs | NotReplayable:
             return NotReplayable.ORIGIN_MISSING
         used = record.origin_detail.get("attributes_used")
     else:
-        if detail.get("combining") is None:
-            return NotReplayable.FAILURE
         used = detail.get("attributes_used")
     try:
         request = _request(detail["request"])

@@ -1,10 +1,11 @@
-"""Command line: ``authz-pdp serve | seed | db-user | audit | openapi | policy-schema | fixtures |
-simulate``."""
+"""Command line: ``authz-pdp serve | seed | db-user | audit | policy-sim | openapi | policy-schema |
+fixtures | simulate``."""
 
 import argparse
 import asyncio
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import uvicorn
@@ -241,6 +242,20 @@ def _parser() -> argparse.ArgumentParser:
     bench.add_argument("--database", default="authz_bench")
     bench.add_argument("--variants", default="v1,v2", help="v1 primary keys only, v2 migration indexes")
     bench.add_argument("--out", type=Path, default=Path("bench-out"))
+    policy_sim = commands.add_parser("policy-sim", help="replay or compare a release outside the PDP")
+    sim_commands = policy_sim.add_subparsers(dest="sim_command", required=True)
+    rep = sim_commands.add_parser("replay", help="replay audit history under a candidate release")
+    rep.add_argument("--candidate", type=int, required=True)
+    rep.add_argument("--baseline", type=int, default=None, help="default: the release of each record")
+    rep.add_argument(
+        "--from", dest="start", type=datetime.fromisoformat, required=True, help="ISO 8601 with zone"
+    )
+    rep.add_argument("--to", dest="end", type=datetime.fromisoformat, required=True, help="exclusive")
+    rep.add_argument("--database", default=None, help="a scratch database such as authz_bench (as the owner)")
+    rep.add_argument("--out", type=Path, default=None, help="write the summary and samples as JSON")
+    cmp_ = sim_commands.add_parser("compare", help="compare on the hand-written policy scenarios")
+    cmp_.add_argument("--candidate", type=int, required=True)
+    cmp_.add_argument("--baseline", type=int, default=None, help="default: the active release")
     export = commands.add_parser("openapi", help="write the OpenAPI document")
     export.add_argument("--out", type=Path, default=Path("docs/api/openapi.json"))
     schema = commands.add_parser("policy-schema", help="write the JSON Schema of the policy language")
@@ -265,6 +280,44 @@ def _db_user(settings: Settings) -> None:
         print(f"db-user failed: {exc}", file=sys.stderr)
         sys.exit(1)
     print(f"runtime login {user} is a member of authz_runtime")
+
+
+def _policy_sim(settings: Settings, args: argparse.Namespace) -> None:
+    from authz_pdp.policy_sim import cli as sim_cli  # noqa: PLC0415
+    from authz_pdp.policy_sim.service import SimulationError  # noqa: PLC0415
+
+    try:
+        if args.sim_command == "replay":
+            if args.start.tzinfo is None or args.end.tzinfo is None:
+                raise SystemExit("--from and --to need a zone, such as 2026-11-01T00:00:00Z")
+            url = (
+                _scratch_url(settings, args.database)
+                if args.database
+                else settings.database_url.get_secret_value()
+            )
+            summary, samples = asyncio.run(
+                sim_cli.replay(
+                    url,
+                    settings,
+                    candidate=args.candidate,
+                    baseline=args.baseline,
+                    start=args.start,
+                    end=args.end,
+                )
+            )
+            if args.out is not None:
+                args.out.write_text(
+                    json.dumps({"summary": summary, "samples": samples}, indent=2), encoding="utf-8"
+                )
+        else:
+            url = settings.database_url.get_secret_value()
+            summary = asyncio.run(
+                sim_cli.compare(url, settings, candidate=args.candidate, baseline=args.baseline)
+            )
+    except SimulationError as exc:
+        print(f"policy-sim failed: {exc.code}: {exc}", file=sys.stderr)
+        sys.exit(1)
+    print(json.dumps(summary, indent=2))
 
 
 def main() -> None:
@@ -307,6 +360,9 @@ def main() -> None:
         return
     if args.command == "db-user":
         _db_user(settings)
+        return
+    if args.command == "policy-sim":
+        _policy_sim(settings, args)
         return
     from authz_pdp.main import create_app  # noqa: PLC0415
 
