@@ -53,6 +53,9 @@ class Generator:
         # Skewed popularity: weight 1/rank (Zipf-like), so top lists have clear winners.
         self.user_w = [1 / (i + 1) for i in range(len(self.users))]
         self.res_w = [1 / (i + 1) for i in range(len(self.resources))]
+        # The last evaluated decision per request key: a cache hit names one as its origin (Module 7 replays
+        # follow it), so a hit is generated only after an evaluated decision of the same request.
+        self.evaluated: dict[tuple[str, str, str], uuid.UUID] = {}
 
     def times(self) -> list[tuple[datetime, bool]]:
         """``rows`` timestamps, office hours weighted, sorted; the last 40 are the planted spike (flag)."""
@@ -83,7 +86,12 @@ class Generator:
             if roll < 0.20
             else "ALLOW"
         )
-        cache_hit = decision == "ALLOW" and r.random() < 0.375
+        key = (subject, rid, action)
+        cache_hit = decision == "ALLOW" and r.random() < 0.375 and key in self.evaluated
+        decision_id = uuid.uuid7()
+        origin = self.evaluated.get(key) if cache_hit else None
+        if not cache_hit:
+            self.evaluated[key] = decision_id
         score = r.choice((0, 0, 0, 0, 10, 10, 20, 25, 30, 40, 60, 85)) if r.random() > 0.01 else None
         level = (
             None
@@ -108,11 +116,14 @@ class Generator:
             LATENCY_STEP
         )
         session = f"s-{subject}-{at:%Y%m%d}"
+        fact_matched = (
+            [policies[0]] if decision != "DENY" else [policies[-1]] if policy_result == "DENY" else []
+        )
         fact = {
-            "decision_id": uuid.uuid7(),
+            "decision_id": decision_id,
             "decided_at": at,
             "correlation_id": f"syn-{r.getrandbits(48):012x}",
-            "origin_decision_id": uuid.uuid7() if cache_hit else None,
+            "origin_decision_id": origin,
             "pep_id": "demo-app" if r.random() < 0.8 else "ops-app",
             "subject_id": subject,
             "session_id": session,
@@ -125,11 +136,7 @@ class Generator:
             "policy_result": policy_result,
             "release_no": 1,
             "applicable_policies": [] if cache_hit else list(policies),
-            "matched_policies": [policies[0]]
-            if decision != "DENY"
-            else [policies[-1]]
-            if policy_result == "DENY"
-            else [],
+            "matched_policies": fact_matched,
             "risk_score": score,
             "risk_level": level,
             "risk_rules": list(rules),
@@ -144,9 +151,27 @@ class Generator:
                 "context": {
                     "ip_network": "198.51.100.0/24" if r.random() < 0.7 else "203.0.113.0/24",
                     "session_id": session,
-                    "acr": "mfa" if decision != "STEP_UP" and r.random() < 0.3 else "pwd",
+                    "acr": (acr := "mfa" if decision != "STEP_UP" and r.random() < 0.3 else "pwd"),
+                    "auth_time": (at - timedelta(minutes=5)).isoformat(),
                     "channel": "web",
                 },
+            },
+            "combining": None
+            if cache_hit
+            else {
+                "result": policy_result,
+                "tier": "GUARDRAIL" if reasons[0] == "GUARDRAIL_DENY" else "STANDARD",
+                "matched": fact_matched,
+            },
+            "matrix": {
+                "policy_result": policy_result,
+                "risk_level": level,
+                "projected_level": None,
+                "risk_available": score is not None,
+                "sensitivity": sensitivity,
+                "acr": acr,
+                "auth_age_seconds": 300,
+                "step_up_possible": True,
             },
             "attributes_used": {"subject.id": subject, "resource.sensitivity": sensitivity},
             "policies": [
