@@ -88,7 +88,8 @@ class CedarEvaluator:
     def __init__(self, policies: Sequence[CedarPolicy] | None = None, *, schema: bool = True) -> None:
         self.policies = list(policies) if policies is not None else load()
         self._by_id = {p.id: p for p in self.policies}
-        self.engine = CedarEngine("\n".join(p.text for p in self.policies), schema_text() if schema else None)
+        self.policy_text = "\n".join(p.text for p in self.policies)
+        self.engine = CedarEngine(self.policy_text, schema_text() if schema else None)
 
     def evaluate(self, attrs: Mapping[str, AttributeValue]) -> EvaluationResult:
         """Policy-level result of one bag, in our terms."""
