@@ -220,8 +220,7 @@ def ref_step_up(rows: list[AuditRecord]) -> list[dict[str, Any]]:
     if not results:
         return []
     out = [row(None, results)]
-    for rtype in sorted({t for t, _ in results}):
-        out.append(row(rtype, [x for x in results if x[0] == rtype]))
+    out.extend(row(rtype, [x for x in results if x[0] == rtype]) for rtype in sorted({t for t, _ in results}))
     return out
 
 

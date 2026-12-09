@@ -48,7 +48,7 @@ async def ready(request: Request, probes: Annotated[dict[str, Probe], Depends(ge
     async def check(probe: Probe) -> Status:
         try:
             result = await asyncio.wait_for(probe(), timeout)
-        except Exception:
+        except Exception:  # noqa: BLE001 (any probe failure, timeout included, reads as DOWN)
             return "DOWN"
         if result == "DEGRADED":
             return "DEGRADED"

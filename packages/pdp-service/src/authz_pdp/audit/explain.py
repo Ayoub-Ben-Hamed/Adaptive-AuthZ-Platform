@@ -90,8 +90,10 @@ def _combining(fact: Mapping[str, Any], detail: Mapping[str, Any]) -> list[str]:
         + (f", matched {', '.join(matched)}" if matched else "")
         + "."
     ]
-    for o in c.get("obligations", []):
-        lines.append(f"Obligation: {o.get('type')} acr {o.get('acr')} within {o.get('max_age')} s.")
+    lines.extend(
+        f"Obligation: {o.get('type')} acr {o.get('acr')} within {o.get('max_age')} s."
+        for o in c.get("obligations", [])
+    )
     if c.get("advice"):
         lines.append(f"Advice: {', '.join(c['advice'])}.")
     return lines

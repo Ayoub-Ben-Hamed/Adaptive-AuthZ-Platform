@@ -248,7 +248,7 @@ def evaluate_policy(policy: CompiledPolicy, attrs: Mapping[str, AttributeValue])
     leaves: list[LeafTrace] = []
     try:
         result = T if policy.condition is None else evaluate_condition(policy.condition, attrs, leaves)
-    except Exception as exc:  # isolation: a broken policy must not break the others
+    except Exception as exc:  # noqa: BLE001 (isolation: a broken policy is INDETERMINATE, never a crash)
         return PolicyTrace(policy.ref, policy.tier, indeterminate, None, tuple(leaves), type(exc).__name__)
     if result is T:
         outcome = Outcome.PERMIT if permits else Outcome.DENY

@@ -79,7 +79,7 @@ def test_amount_rules() -> None:
     with pytest.raises(ValidationError):
         resource(amount=Decimal("1.005"))
     with pytest.raises(ValidationError):
-        resource(amount=Decimal("-1"))
+        resource(amount=Decimal(-1))
     with pytest.raises(ValidationError, match="amount is required"):
         resource(amount=None)
     with pytest.raises(ValidationError, match="amount is required"):

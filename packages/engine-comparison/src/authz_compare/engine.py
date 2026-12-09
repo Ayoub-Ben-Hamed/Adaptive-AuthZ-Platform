@@ -125,6 +125,6 @@ def probe() -> dict[str, bool]:
     for name, policy in PROBES.items():
         try:
             out[name] = CedarEngine(f'@id("{name}")\n{policy}').decide(request, entities).allowed
-        except Exception:
+        except Exception:  # noqa: BLE001 (a parse error means the feature is missing: that is the answer)
             out[name] = False
     return out

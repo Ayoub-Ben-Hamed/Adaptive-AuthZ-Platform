@@ -17,10 +17,10 @@ def test_content_matches_the_pdp_seed() -> None:
     resources = json.loads((PDP_SEED / "resources.json").read_text(encoding="utf-8"))
     content = load_content()
     mine = {
-        **{d: "document" for d in content.documents},
-        **{e: "expense" for e in content.expenses},
-        **{p: "payroll_export" for p in content.payroll_exports},
-        **{o: "ops_console" for o in content.ops_consoles},
+        **dict.fromkeys(content.documents, "document"),
+        **dict.fromkeys(content.expenses, "expense"),
+        **dict.fromkeys(content.payroll_exports, "payroll_export"),
+        **dict.fromkeys(content.ops_consoles, "ops_console"),
     }
     assert mine == {r["id"]: r["type"] for r in resources}
     for r in resources:

@@ -262,7 +262,7 @@ class AuditWriter:
             self._in_flight = len(batch)
             try:
                 await self._sink.write([row for _, row in batch], self._info)
-            except Exception as exc:  # store errors and bugs alike: queued rows stay, waiters learn it
+            except Exception as exc:  # noqa: BLE001 (store errors and bugs alike: rows stay, waiters learn it)
                 self._in_flight = 0
                 self.stats.failed_batches += 1
                 self.stats.last_error = type(exc).__name__
@@ -306,5 +306,5 @@ class AuditWriter:
         if self._info is None:  # the writer row exists only after a first successful batch
             try:
                 await self._sink.close(self.writer_id, self._clock(), self._head.seq)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (shutdown must finish; the open writer row reports it)
                 log.warning("audit_writer_close_failed", error=type(exc).__name__)

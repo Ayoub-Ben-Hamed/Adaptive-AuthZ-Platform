@@ -18,7 +18,7 @@ if config.config_file_name is not None and config.attributes.get("configure_logg
 
 def _url() -> str:
     url = config.get_main_option("sqlalchemy.url")
-    return url if url else load_settings().owner_url()
+    return url or load_settings().owner_url()
 
 
 _NOT_IN_METADATA = re.compile(r"^decision_audit(_detail)?_(y\d{4}m\d{2}|default)$|^decision_audit_m4$")

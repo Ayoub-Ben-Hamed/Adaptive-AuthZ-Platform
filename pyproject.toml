@@ -13,6 +13,11 @@ dev = [
     "httpx==0.29.0",
     "testcontainers==4.15.0",
     "hypothesis==6.170.17",
+    "pytest-cov==7.1.0",
+    "coverage==7.17.5",
+    "pip-audit==2.10.1",
+    "locust==2.47.0",
+    "py-spy==0.4.4",
 ]
 
 [tool.ruff]
@@ -20,7 +25,7 @@ line-length = 110
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "PL", "SIM", "PT", "DTZ", "N"]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "PL", "SIM", "PT", "DTZ", "N", "PERF", "BLE", "FURB", "C4"]
 ignore = ["PLR2004", "PLR0913", "PLR0911"]  # PLR0911: match statements dispatch with one return per case
 
 [tool.ruff.lint.per-file-ignores]
@@ -54,3 +59,14 @@ markers = ["integration: needs Docker (Testcontainers)"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["authz_core", "authz_pdp", "authz_pep", "authz_demo", "authz_compare"]
+
+[tool.coverage.run]
+branch = true
+source = ["authz_core", "authz_pdp", "authz_pep", "authz_demo", "authz_compare"]
+omit = ["*/migrations/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+precision = 1
+fail_under = 93  # measured 93.6 % branch coverage on 2026-12-09 (Module 9); the floor only moves up

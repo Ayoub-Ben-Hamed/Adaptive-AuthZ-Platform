@@ -111,7 +111,7 @@ CASES: list[tuple[str, dict[str, Any], dict[str, AttributeValue], Truth]] = [
     (
         "decimal equal across scale",
         {"attr": "resource.amount", "op": "lte", "value": "5000.00"},
-        {"resource.amount": Decimal("5000")},
+        {"resource.amount": Decimal(5000)},
         T,
     ),
     (

@@ -71,7 +71,7 @@ async def test_overview_shows_the_windows_numbers_under_a_strict_csp(
     assert "style=" not in html
     for fragment in ("Decisions", "Deny rate", "mallory", "INC-4711", "ATTRIBUTES_UNAVAILABLE", "75.0 %"):
         assert fragment in html, fragment
-    block = re.search(r'<script type="application/json" id="chart-data">(.*?)</script>', html, re.S)
+    block = re.search(r'<script type="application/json" id="chart-data">(.*?)</script>', html, re.DOTALL)
     assert block is not None
     charts = json.loads(block.group(1))
     assert (

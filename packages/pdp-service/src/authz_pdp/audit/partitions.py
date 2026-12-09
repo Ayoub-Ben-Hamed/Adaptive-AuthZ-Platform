@@ -79,7 +79,7 @@ async def maintain(engine: AsyncEngine, *, every_seconds: float = 86_400, months
                 log.info("audit_partitions_created", created=created)
             if rows := await default_rows(engine):
                 log.error("audit_default_partition_used", rows=rows)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 (the background task must survive; the next run retries)
             log.error("audit_partition_maintenance_failed", error=type(exc).__name__)
         await asyncio.sleep(every_seconds)
 
@@ -94,10 +94,11 @@ async def monthly_partitions(conn: AsyncConnection) -> list[Partition]:
             )
         )
     ).scalars()
-    found = []
-    for name in names:
-        if m := _MONTHLY.match(name):
-            found.append(Partition(name, date(int(m.group(1)), int(m.group(2)), 1)))
+    found = [
+        Partition(name, date(int(m.group(1)), int(m.group(2)), 1))
+        for name in names
+        if (m := _MONTHLY.match(name))
+    ]
     return sorted(found, key=lambda p: p.month)
 
 
