@@ -1,0 +1,63 @@
+// Cedar schema for the seed model (Module 8). Every attribute is optional (`?`): our PIP may not know a
+// subject or a resource, and a missing attribute is UNKNOWN in our engine. With optional attributes,
+// Cedar's validator refuses any policy that reads one without a `has` guard first: the translation
+// convention of plan D3 rules 4 and 5 is enforced by the schema, not by review.
+
+entity User {
+  department?: String,
+  employment_type?: String,
+  employment_status?: String,
+  clearance?: String,
+  // Cedar has no ordered enumerations: LOW = 0, MEDIUM = 1, HIGH = 2, computed by the mapping.
+  clearance_rank?: Long,
+  mfa_enrolled?: Bool,
+  break_glass_eligible?: Bool,
+  groups?: Set<String>,
+  manager?: User,
+  time_zone?: String,
+};
+
+entity Document, PayrollExport, OpsConsole {
+  department?: String,
+  sensitivity?: String,
+  sensitivity_rank?: Long,
+  owner?: User,
+  owner_manager?: User,
+  tags?: Set<String>,
+};
+
+// Only expenses have an amount: Cedar knows it per entity type, our catalog does not (gap analysis).
+entity Expense {
+  department?: String,
+  sensitivity?: String,
+  sensitivity_rank?: Long,
+  owner?: User,
+  owner_manager?: User,
+  tags?: Set<String>,
+  amount?: decimal,
+};
+
+type Context = {
+  time?: datetime,
+  // Cedar has no named time zones: local weekday (0 = Monday) and minute of day in Europe/Paris,
+  // computed by the mapping from `time` with the IANA rules (daylight saving included).
+  paris_weekday?: Long,
+  paris_minute?: Long,
+  ip?: ipaddr,
+  acr?: String,
+  auth_age_seconds?: Long,
+  channel?: String,
+  break_glass?: Bool,
+  ticket_id?: String,
+  device_id?: String,
+  device_known?: Bool,
+  device_managed?: Bool,
+  network_type?: String,
+  country?: String,
+};
+
+action read, create, update, delete, approve, export, admin appliesTo {
+  principal: [User],
+  resource: [Document, Expense, PayrollExport, OpsConsole],
+  context: Context,
+};
