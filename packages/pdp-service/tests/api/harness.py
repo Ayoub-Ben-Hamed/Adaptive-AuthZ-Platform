@@ -137,6 +137,7 @@ class Pdp:
         kv: Kv | None = None,
         deadline_ms: int = 250,
         rate_limit: int | None = None,
+        risk: RiskService | None = None,
     ) -> None:
         self.clock = Clock(now)
         self.store = store or InMemoryRiskStateStore()
@@ -156,7 +157,7 @@ class Pdp:
         self.app = create_app(settings, decision_service=None, clock=self.clock)
         ips = self.app.state.ip_table
         devices = devices or SeedDevices(SEED)
-        risk = RiskService(self.store, self.subjects, devices, ips)
+        risk = risk or RiskService(self.store, self.subjects, devices, ips)
         self.service = PdpDecisionService(
             subjects=self.subjects,
             resources=resources or SeedResources(),

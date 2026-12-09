@@ -1,0 +1,1131 @@
+{
+ "format": "decision-matrix/1",
+ "description": "Module 9 decision matrix (S-9-01 to S-9-51): subject, resource, action, context and risk level through POST /api/v1/authorize. Every expected decision and reason list is derived by hand from docs/decision-model.md section 4 and the seed policies, never from the engine. Rows marked live also run on real Postgres and Redis with risk produced by real login events (LOW). Defaults: office IP 198.51.100.10, the subject's laptop, acr pwd, MFA age 300 s, web, clock 2026-11-23T09:00:00Z (10:00 Paris, Monday), a login event 10 minutes earlier.",
+ "rows": [
+  {
+   "id": "M01",
+   "why": "P2, low risk",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M02",
+   "why": "P2, medium risk on a MEDIUM document: matrix ALLOW",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "MEDIUM"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   }
+  },
+  {
+   "id": "M03",
+   "why": "high risk on MEDIUM: risk-driven step-up, password session",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "HIGH"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   }
+  },
+  {
+   "id": "M04",
+   "why": "same with an MFA 300 s old",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {
+    "acr": "mfa",
+    "auth_age": 300
+   },
+   "risk": {
+    "level": "HIGH"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_REQUIRES_STEP_UP",
+     "STEP_UP_SATISFIED"
+    ]
+   }
+  },
+  {
+   "id": "M05",
+   "why": "critical risk: deny, terminate, no MFA offered",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "CRITICAL"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_CRITICAL"
+    ]
+   }
+  },
+  {
+   "id": "M06",
+   "why": "HIGH document, clearance MEDIUM: nothing applies",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "NO_APPLICABLE_POLICY"
+    ]
+   }
+  },
+  {
+   "id": "M07",
+   "why": "P3 step-up policy at low risk",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   },
+   "live": true
+  },
+  {
+   "id": "M08",
+   "why": "P3 at medium risk on HIGH: risk and policy step-up",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "MEDIUM"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_REQUIRES_STEP_UP",
+     "POLICY_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   }
+  },
+  {
+   "id": "M09",
+   "why": "high risk on HIGH, projection LOW: step-up lowers risk enough",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "HIGH",
+    "projected_level": "LOW"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "STEP_UP_REDUCES_RISK",
+     "POLICY_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   }
+  },
+  {
+   "id": "M10",
+   "why": "high risk on HIGH, no projection below HIGH: deny",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "HIGH",
+    "projected_level": "HIGH"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_TOO_HIGH_FOR_SENSITIVITY"
+    ]
+   }
+  },
+  {
+   "id": "M11",
+   "why": "high risk on HIGH, projection MEDIUM (MEDIUM/HIGH is STEP_UP, not DENY)",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "HIGH",
+    "projected_level": "MEDIUM"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "STEP_UP_REDUCES_RISK",
+     "POLICY_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   }
+  },
+  {
+   "id": "M12",
+   "why": "P3 with an MFA 600 s old: within 900",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {
+    "acr": "mfa",
+    "auth_age": 600
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP",
+     "STEP_UP_SATISFIED"
+    ]
+   }
+  },
+  {
+   "id": "M13",
+   "why": "P3 with an MFA 1200 s old: stale",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {
+    "acr": "mfa",
+    "auth_age": 1200
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   }
+  },
+  {
+   "id": "M14",
+   "why": "P5 manager approves 300 EUR",
+   "subject": "bob",
+   "resource": {
+    "type": "expense",
+    "id": "exp-1001"
+   },
+   "action": "approve",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M15",
+   "why": "P6 director approves 7200 EUR, step-up",
+   "subject": "bob",
+   "resource": {
+    "type": "expense",
+    "id": "exp-1002"
+   },
+   "action": "approve",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   },
+   "live": true
+  },
+  {
+   "id": "M16",
+   "why": "G4 own expense",
+   "subject": "bob",
+   "resource": {
+    "type": "expense",
+    "id": "exp-1003"
+   },
+   "action": "approve",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "GUARDRAIL_DENY"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M17",
+   "why": "G4 alice approves her own expense",
+   "subject": "alice",
+   "resource": {
+    "type": "expense",
+    "id": "exp-1001"
+   },
+   "action": "approve",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "GUARDRAIL_DENY"
+    ]
+   }
+  },
+  {
+   "id": "M18",
+   "why": "P13 analyst reads her department's expense",
+   "subject": "alice",
+   "resource": {
+    "type": "expense",
+    "id": "exp-1001"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M19",
+   "why": "no expense read policy for grace",
+   "subject": "grace",
+   "resource": {
+    "type": "expense",
+    "id": "exp-1001"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "NO_APPLICABLE_POLICY"
+    ]
+   }
+  },
+  {
+   "id": "M20",
+   "why": "P4 own expense update at medium risk",
+   "subject": "alice",
+   "resource": {
+    "type": "expense",
+    "id": "exp-1001"
+   },
+   "action": "update",
+   "context": {},
+   "risk": {
+    "level": "MEDIUM"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   }
+  },
+  {
+   "id": "M21",
+   "why": "G1 terminated employee",
+   "subject": "frank",
+   "resource": {
+    "type": "document",
+    "id": "doc-handbook"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "GUARDRAIL_DENY"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M22",
+   "why": "unknown subject: G1 UNKNOWN fails closed",
+   "subject": "mallory",
+   "resource": {
+    "type": "document",
+    "id": "doc-handbook"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "POLICY_ERROR"
+    ]
+   }
+  },
+  {
+   "id": "M23",
+   "why": "P1 company handbook",
+   "subject": "grace",
+   "resource": {
+    "type": "document",
+    "id": "doc-handbook"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M24",
+   "why": "high risk on LOW: step-up needed but grace has no MFA",
+   "subject": "grace",
+   "resource": {
+    "type": "document",
+    "id": "doc-handbook"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "HIGH",
+    "projected_level": "HIGH"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_REQUIRES_STEP_UP",
+     "STEP_UP_UNAVAILABLE"
+    ]
+   }
+  },
+  {
+   "id": "M25",
+   "why": "other department",
+   "subject": "grace",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "NO_APPLICABLE_POLICY"
+    ]
+   }
+  },
+  {
+   "id": "M26",
+   "why": "G6 HR data outside HR",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "hr-policy-12"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "GUARDRAIL_DENY"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M27",
+   "why": "P2 inside HR",
+   "subject": "carol",
+   "resource": {
+    "type": "document",
+    "id": "hr-policy-12"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M28",
+   "why": "contractor in business hours, MEDIUM document",
+   "subject": "dave",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   }
+  },
+  {
+   "id": "M29",
+   "why": "G5 contractor at 22:00 Paris",
+   "subject": "dave",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {
+    "now": "2026-11-23T21:00:00+00:00"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "GUARDRAIL_DENY"
+    ]
+   }
+  },
+  {
+   "id": "M30",
+   "why": "G2 contractor and HIGH",
+   "subject": "dave",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "GUARDRAIL_DENY"
+    ]
+   }
+  },
+  {
+   "id": "M31",
+   "why": "G3 legal hold beats P8",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "doc-legal-7"
+   },
+   "action": "delete",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "GUARDRAIL_DENY"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M32",
+   "why": "P8 owner deletes",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "delete",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   }
+  },
+  {
+   "id": "M33",
+   "why": "P8 owner updates at medium risk",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "update",
+   "context": {},
+   "risk": {
+    "level": "MEDIUM"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   }
+  },
+  {
+   "id": "M34",
+   "why": "not the owner",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "delete",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "NO_APPLICABLE_POLICY"
+    ]
+   }
+  },
+  {
+   "id": "M35",
+   "why": "P7 payroll export, password session",
+   "subject": "carol",
+   "resource": {
+    "type": "payroll_export",
+    "id": "payroll-2026-11"
+   },
+   "action": "export",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   }
+  },
+  {
+   "id": "M36",
+   "why": "P7 with a fresh MFA",
+   "subject": "carol",
+   "resource": {
+    "type": "payroll_export",
+    "id": "payroll-2026-11"
+   },
+   "action": "export",
+   "context": {
+    "acr": "mfa",
+    "auth_age": 300
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP",
+     "STEP_UP_SATISFIED"
+    ]
+   }
+  },
+  {
+   "id": "M37",
+   "why": "P7 from the unmanaged home device",
+   "subject": "carol",
+   "resource": {
+    "type": "payroll_export",
+    "id": "payroll-2026-11"
+   },
+   "action": "export",
+   "context": {
+    "device": "dev-carol-home"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "NO_APPLICABLE_POLICY"
+    ]
+   }
+  },
+  {
+   "id": "M38",
+   "why": "P7 over the API: step-up impossible",
+   "subject": "carol",
+   "resource": {
+    "type": "payroll_export",
+    "id": "payroll-2026-11"
+   },
+   "action": "export",
+   "context": {
+    "channel": "api"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP",
+     "STEP_UP_UNAVAILABLE"
+    ]
+   }
+  },
+  {
+   "id": "M39",
+   "why": "P11 on-call SRE, office, managed laptop",
+   "subject": "erin",
+   "resource": {
+    "type": "ops_console",
+    "id": "ops-console-prod"
+   },
+   "action": "admin",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP"
+    ],
+    "max_age": 300
+   }
+  },
+  {
+   "id": "M40",
+   "why": "P11 needs the corporate network",
+   "subject": "erin",
+   "resource": {
+    "type": "ops_console",
+    "id": "ops-console-prod"
+   },
+   "action": "admin",
+   "context": {
+    "ip": "203.0.113.10"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "NO_APPLICABLE_POLICY"
+    ]
+   }
+  },
+  {
+   "id": "M41",
+   "why": "B1 break-glass from home with a ticket and a fresh MFA",
+   "subject": "erin",
+   "resource": {
+    "type": "ops_console",
+    "id": "ops-console-prod"
+   },
+   "action": "admin",
+   "context": {
+    "ip": "203.0.113.10",
+    "acr": "mfa",
+    "auth_age": 100,
+    "break_glass": true,
+    "ticket": "INC-4711"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "BREAK_GLASS_USED",
+     "POLICY_REQUIRES_STEP_UP",
+     "STEP_UP_SATISFIED"
+    ],
+    "advice": [
+     "AUDIT_ALERT"
+    ]
+   }
+  },
+  {
+   "id": "M42",
+   "why": "B1 refuses a ticket that is not INC-n",
+   "subject": "erin",
+   "resource": {
+    "type": "ops_console",
+    "id": "ops-console-prod"
+   },
+   "action": "admin",
+   "context": {
+    "ip": "203.0.113.10",
+    "break_glass": true,
+    "ticket": "urgent"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "NO_APPLICABLE_POLICY"
+    ]
+   }
+  },
+  {
+   "id": "M43",
+   "why": "break-glass requested in the office: STANDARD decides, no alert",
+   "subject": "erin",
+   "resource": {
+    "type": "ops_console",
+    "id": "ops-console-prod"
+   },
+   "action": "admin",
+   "context": {
+    "acr": "mfa",
+    "auth_age": 100,
+    "break_glass": true,
+    "ticket": "INC-4711"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT",
+     "POLICY_REQUIRES_STEP_UP",
+     "STEP_UP_SATISFIED"
+    ]
+   }
+  },
+  {
+   "id": "M44",
+   "why": "P10 read the console",
+   "subject": "erin",
+   "resource": {
+    "type": "ops_console",
+    "id": "ops-console-prod"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   },
+   "live": true
+  },
+  {
+   "id": "M45",
+   "why": "P10 at medium risk on HIGH",
+   "subject": "erin",
+   "resource": {
+    "type": "ops_console",
+    "id": "ops-console-prod"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "MEDIUM"
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   }
+  },
+  {
+   "id": "M46",
+   "why": "P9 service account over the API from the data center",
+   "subject": "svc-reporting",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {
+    "ip": "10.20.1.5",
+    "channel": "api"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "ALLOW",
+    "reasons": [
+     "POLICY_PERMIT"
+    ]
+   }
+  },
+  {
+   "id": "M47",
+   "why": "P9 needs the API channel; P2 excludes services",
+   "subject": "svc-reporting",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {
+    "ip": "10.20.1.5"
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "NO_APPLICABLE_POLICY"
+    ]
+   }
+  },
+  {
+   "id": "M48",
+   "why": "unknown resource: HIGH, G6 UNKNOWN fails closed",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "nope"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "POLICY_ERROR"
+    ]
+   }
+  },
+  {
+   "id": "M49",
+   "why": "risk unavailable on MEDIUM: HIGH assumed, step-up",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "available": false
+   },
+   "expected": {
+    "decision": "STEP_UP",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_UNAVAILABLE",
+     "RISK_REQUIRES_STEP_UP"
+    ],
+    "max_age": 900
+   }
+  },
+  {
+   "id": "M50",
+   "why": "risk unavailable on HIGH: no projection, deny",
+   "subject": "bob",
+   "resource": {
+    "type": "document",
+    "id": "fin-900"
+   },
+   "action": "read",
+   "context": {},
+   "risk": {
+    "available": false
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "POLICY_PERMIT",
+     "RISK_UNAVAILABLE",
+     "RISK_TOO_HIGH_FOR_SENSITIVITY"
+    ]
+   }
+  },
+  {
+   "id": "M51",
+   "why": "no session at all",
+   "subject": "alice",
+   "resource": {
+    "type": "document",
+    "id": "fin-042"
+   },
+   "action": "read",
+   "context": {
+    "login": false
+   },
+   "risk": {
+    "level": "LOW"
+   },
+   "expected": {
+    "decision": "DENY",
+    "reasons": [
+     "SESSION_UNKNOWN"
+    ]
+   }
+  }
+ ]
+}
