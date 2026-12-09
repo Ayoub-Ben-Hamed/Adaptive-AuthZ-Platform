@@ -1,5 +1,5 @@
 [tool.uv.workspace]
-members = ["packages/authz-core", "packages/pdp-service", "packages/pep", "packages/demo-app"]
+members = ["packages/authz-core", "packages/pdp-service", "packages/pep", "packages/demo-app", "packages/engine-comparison"]
 
 [tool.uv]
 required-version = ">=0.13"
@@ -31,11 +31,11 @@ ignore = ["PLR2004", "PLR0913", "PLR0911"]  # PLR0911: match statements dispatch
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/authz-core/src", "packages/pdp-service/src", "packages/pep/src", "packages/pep/tests/unit", "packages/demo-app/src", "packages/demo-app/tests"]
+mypy_path = ["packages/authz-core/src", "packages/pdp-service/src", "packages/engine-comparison/src", "packages/pep/src", "packages/pep/tests/unit", "packages/demo-app/src", "packages/demo-app/tests"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*"]
+module = ["testcontainers.*", "cedarpy", "cedarpy.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
@@ -44,7 +44,7 @@ init_typed = true
 warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
-testpaths = ["packages/authz-core/tests", "packages/pdp-service/tests", "packages/pep/tests", "packages/demo-app/tests"]
+testpaths = ["packages/authz-core/tests", "packages/pdp-service/tests", "packages/pep/tests", "packages/demo-app/tests", "packages/engine-comparison/tests"]
 addopts = "-ra --strict-markers --import-mode=importlib"
 pythonpath = ["packages/pep/tests/unit", "packages/demo-app/tests"]
 asyncio_mode = "auto"
@@ -53,4 +53,4 @@ asyncio_default_test_loop_scope = "session"
 markers = ["integration: needs Docker (Testcontainers)"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["authz_core", "authz_pdp", "authz_pep", "authz_demo"]
+known-first-party = ["authz_core", "authz_pdp", "authz_pep", "authz_demo", "authz_compare"]
