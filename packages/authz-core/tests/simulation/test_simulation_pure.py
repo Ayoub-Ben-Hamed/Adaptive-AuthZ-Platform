@@ -380,3 +380,17 @@ def test_culprits_name_the_policy_that_flipped() -> None:
     assert summary["by_subject"] == [{"subject": "bob", "changed": SAMPLES_PER_TRANSITION + 5}]
     assert len(report.samples["ALLOW->DENY"]) == SAMPLES_PER_TRANSITION
     assert report.reproduced == SAMPLES_PER_TRANSITION + 5
+
+
+def test_an_override_cannot_give_a_resource_an_attribute_its_type_cannot_have() -> None:
+    """Module 8 gap 5: Cedar's schema refuses an amount on a document; so does the what-if now."""
+    with pytest.raises(OverrideError) as info:
+        apply_overrides(bag("D-02"), {"resource.amount": "10.00"})  # D-02 is a document
+    assert (info.value.path, str(info.value)) == (
+        "resource.amount",
+        "resource.amount: exists only on expense, not on document",
+    )
+    attrs, _ = apply_overrides(bag("D-20"), {"resource.amount": "10.00"})  # an expense
+    assert str(attrs["resource.amount"]) == "10.00"
+    removed, _ = apply_overrides(bag("D-20"), {"resource.amount": None})
+    assert "resource.amount" not in removed

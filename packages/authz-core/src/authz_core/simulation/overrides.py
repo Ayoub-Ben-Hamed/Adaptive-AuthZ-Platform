@@ -14,7 +14,7 @@ from typing import Any
 from authz_core.decision.combiner import RiskView
 from authz_core.model.enums import RiskLevel
 from authz_core.pip.attributes import Attributes, AttributeValue
-from authz_core.policy.catalog import CATALOG, AttrType, Kind
+from authz_core.policy.catalog import CATALOG, RESOURCE_ONLY, AttrType, Kind
 from authz_core.risk.settings import LevelThresholds
 
 IDENTITY_PATHS = frozenset({"action", "subject.id", "resource.type", "resource.id"})
@@ -81,6 +81,11 @@ def apply_overrides(
     values = dict(attrs)
     for path, raw in overrides.items():
         parsed = parse_value(path, raw)
+        owners = RESOURCE_ONLY.get(path)
+        if parsed is not None and owners is not None and values.get("resource.type") not in owners:
+            # The PIP can never produce it (the Resource model refuses it): neither may a what-if (Module 8).
+            exists_on = ", ".join(sorted(t.value for t in owners))
+            raise OverrideError(path, f"exists only on {exists_on}, not on {values.get('resource.type')}")
         if parsed is None:
             values.pop(path, None)
         else:

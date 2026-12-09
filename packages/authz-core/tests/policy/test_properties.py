@@ -66,7 +66,8 @@ def policies(draw: st.DrawFn, kinds: list[tuple[str, str]] = KINDS) -> dict[str,
     body: dict[str, Any] = {
         "description": "generated",
         "tier": tier,
-        "target": {"resource_types": ["document"], "actions": ["read"]},
+        # Expense too: generated conditions read resource.amount, which only expenses have (Module 8).
+        "target": {"resource_types": ["document", "expense"], "actions": ["read"]},
         "effect": effect,
         "priority": draw(st.integers(0, 1000)),
     }
@@ -157,14 +158,16 @@ LIFTED_DENY = [
     {
         "description": "deny anything with an amount",
         "tier": "STANDARD",
-        "target": {"resource_types": ["document"], "actions": ["read"]},
+        # Expense too: generated conditions read resource.amount, which only expenses have (Module 8).
+        "target": {"resource_types": ["document", "expense"], "actions": ["read"]},
         "effect": "deny",
         "condition": {"attr": "resource.amount", "op": "exists"},
     },
     {
         "description": "permit all",
         "tier": "STANDARD",
-        "target": {"resource_types": ["document"], "actions": ["read"]},
+        # Expense too: generated conditions read resource.amount, which only expenses have (Module 8).
+        "target": {"resource_types": ["document", "expense"], "actions": ["read"]},
         "effect": "permit",
     },
 ]
