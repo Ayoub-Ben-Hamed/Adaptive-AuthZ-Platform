@@ -31,6 +31,7 @@ from authz_pdp.simulator.runner import SeedDevices, SeedSubjects
 SEED_DIR = Path(__file__).resolve().parents[2] / "seed"
 SEED = read_seed(SEED_DIR)
 PEP_KEY = "test-pep-key-0123456789"
+AUDITOR_PASSWORD = "test-auditor-password"
 NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)  # Monday 10:00 Paris
 OFFICE, HOME, TOR = "198.51.100.10", "203.0.113.10", "198.51.100.66"
 SAO_PAULO, HOSTING, DATA_CENTER = "203.0.113.30", "203.0.113.201", "10.20.1.5"
@@ -153,6 +154,8 @@ class Pdp:
             database_url="postgresql+asyncpg://unused/unused",  # type: ignore[arg-type]
             redis_url="redis://unused",  # type: ignore[arg-type]
             pep_api_keys=f"demo-app:{PEP_KEY}",  # type: ignore[arg-type]
+            auditor_user="auditor",
+            auditor_password=AUDITOR_PASSWORD,  # type: ignore[arg-type]
         )
         self.app = create_app(settings, decision_service=None, clock=self.clock)
         ips = self.app.state.ip_table
@@ -169,6 +172,7 @@ class Pdp:
             ips=ips,
             clock=self.clock,
             deadline_ms=deadline_ms,
+            observe=self.app.state.metrics.decision,
         )
         self.app.state.decision_service = self.service
         if rate_limit is not None:

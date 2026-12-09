@@ -10,7 +10,6 @@ from typing import Any
 
 import httpx
 import pytest
-from structlog.testing import capture_logs
 
 from authz_core.model import AuthorizationRequest
 from authz_core.model.enums import PolicyResult
@@ -309,17 +308,21 @@ def test_t13_settings_never_print_a_secret() -> None:
         assert value not in shown, value
 
 
-async def test_t13_a_request_never_logs_the_pep_key_or_the_full_ip() -> None:
-    pdp = Pdp()
+async def test_t13_a_request_never_logs_the_pep_key_or_the_full_ip(capfd: pytest.CaptureFixture[str]) -> None:
+    """The real JSON log output (stdout, the production handler) of an allowed, a HIGH and a refused
+    request: the decision lines are there, and neither key nor full IP is."""
+    pdp = Pdp()  # logging is configured onto the captured stdout here
     await pdp.login("alice")
-    with capture_logs() as logs:
-        await pdp.ask("alice", "document", "fin-900", "read")  # HIGH: audited synchronously
-        await pdp.post(
-            pdp.body("alice", "document", "fin-042", "read"), headers={"X-Api-Key": "a-wrong-pep-key-0001"}
-        )
-    text = json.dumps(logs, default=str)
-    assert PEP_KEY not in text
-    assert "a-wrong-pep-key-0001" not in text
+    await pdp.ask("alice", "document", "fin-900", "read")  # HIGH: audited synchronously
+    refused = await pdp.post(
+        pdp.body("alice", "document", "fin-042", "read"), headers={"X-Api-Key": "a-wrong-pep-key-0001"}
+    )
+    assert refused.status_code == 401
+    out = capfd.readouterr().out
+    assert '"event": "decision"' in out  # the capture works: a missing line would make this test vacuous
+    assert PEP_KEY not in out
+    assert "a-wrong-pep-key-0001" not in out
+    assert OFFICE not in out
     record = json.dumps(pdp.audit.records[-1].detail)
     assert OFFICE not in record  # 198.51.100.10 is stored as 198.51.100.0/24
 

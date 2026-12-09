@@ -7435,6 +7435,24 @@
           "health"
         ]
       }
+    },
+    "/metrics": {
+      "get": {
+        "description": "Every metric of this process (each uvicorn worker has its own).",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "auditor or admin credentials required"
+          }
+        },
+        "summary": "Metrics",
+        "tags": [
+          "health"
+        ]
+      }
     }
   }
 }

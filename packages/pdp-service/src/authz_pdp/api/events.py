@@ -86,6 +86,9 @@ async def post_event(request: Request) -> JSONResponse:
         ) from exc
     except RiskUnavailableError as exc:
         raise ApiError(ErrorCode.RISK_UNAVAILABLE, str(exc)) from exc
+    metrics = getattr(request.app.state, "metrics", None)
+    if metrics is not None:
+        metrics.events.labels(event.type.value, result.status).inc()
     a = result.assessment
     body = EventAccepted(
         event_id=str(event.event_id),

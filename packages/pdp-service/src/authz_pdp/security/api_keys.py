@@ -37,6 +37,8 @@ async def _count(request: Request) -> None:
         return
     if not result.allowed:
         log.warning("rate_limited", who="event-producer")
+        if (metrics := getattr(request.app.state, "metrics", None)) is not None:
+            metrics.rate_limited.labels("producer").inc()
         raise ApiError(
             ErrorCode.RATE_LIMITED,
             "too many events from the producer",

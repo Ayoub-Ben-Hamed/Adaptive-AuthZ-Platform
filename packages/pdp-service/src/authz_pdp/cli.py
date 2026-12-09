@@ -217,6 +217,12 @@ def _parser() -> argparse.ArgumentParser:
     serve = commands.add_parser("serve", help="run the PDP with uvicorn")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8080)
+    serve.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="uvicorn processes; each has its own runtime, audit writer, breakers",
+    )
     commands.add_parser("seed", help="validate and upsert the seed files (as the owner)")
     commands.add_parser(
         "db-user", help="create the runtime login of AUTHZ_DATABASE_URL in role authz_runtime (as the owner)"
@@ -364,9 +370,29 @@ def main() -> None:
     if args.command == "policy-sim":
         _policy_sim(settings, args)
         return
+
+    _serve(settings, args)
+
+
+def _serve(settings: Settings, args: argparse.Namespace) -> None:
+    """``authz-pdp serve``: one process in this one, or N uvicorn workers built by the app factory."""
     from authz_pdp.main import create_app  # noqa: PLC0415
 
     # proxy_headers=False: uvicorn otherwise rewrites the client address from X-Forwarded-For sent by
     # 127.0.0.1 and ::1. The PDP does not use the client address today; a default that lets any local
     # process choose it is still a trap (Module 5, deviation 7).
-    uvicorn.run(create_app(settings), host=args.host, port=args.port, log_config=None, proxy_headers=False)
+    if args.workers == 1:
+        uvicorn.run(
+            create_app(settings), host=args.host, port=args.port, log_config=None, proxy_headers=False
+        )
+        return
+    # Several processes need an import string: each worker builds its own app from the environment.
+    uvicorn.run(
+        "authz_pdp.main:app_from_environment",
+        factory=True,
+        workers=args.workers,
+        host=args.host,
+        port=args.port,
+        log_config=None,
+        proxy_headers=False,
+    )

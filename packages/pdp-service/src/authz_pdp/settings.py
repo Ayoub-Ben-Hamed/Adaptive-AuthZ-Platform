@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     risk_critical: int = 85
     pep_api_keys: SecretStr | None = None
     rate_limit_per_minute: int = Field(default=1200, gt=0)
+    breaker_failures: int = Field(default=5, ge=0)
+    """Consecutive store errors that open a circuit breaker (Module 9); 0 disables the breakers."""
+    breaker_open_seconds: float = Field(default=5.0, gt=0, le=300)
+    """How long an open breaker fails calls at once before letting one trial through."""
     event_rate_limit_per_minute: int = Field(default=3000, gt=0)
     """Events per minute from the producer key (Module 9, threat T-08): a runaway producer cannot flood the
     risk store and the event history."""

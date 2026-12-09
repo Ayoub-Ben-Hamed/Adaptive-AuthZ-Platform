@@ -130,11 +130,13 @@ class PdpDecisionService:
         ips: IpIntelligence,
         clock: Callable[[], datetime],
         deadline_ms: int = 250,
+        observe: Callable[[Decision, bool, float], None] | None = None,
     ) -> None:
         self._subjects, self._resources, self._devices = subjects, resources, devices
         self._risk, self._runtime, self._caches, self._audit = risk, runtime, caches, audit
         self._ips, self._clock = ips, clock
         self._deadline = deadline_ms / 1000
+        self._observe = observe
 
     async def decide(
         self,
@@ -183,6 +185,20 @@ class PdpDecisionService:
         decision = await self._audit_write(record(decision), decision, trace, deadline)
         if idempotency_key is not None:
             await self._quietly(self._caches.put_idempotent(pep_id, idempotency_key, request, decision))
+        elapsed = time.perf_counter() - started
+        # One line per decision: ids and outcome only, never the key, the IP or attribute values.
+        log.info(
+            "decision",
+            decision_id=str(decision.decision_id),
+            correlation_id=correlation_id,
+            pep_id=pep_id,
+            decision=decision.decision.value,
+            reasons=[r.value for r in decision.reasons],
+            cache="hit" if trace.cache_hit else "miss",
+            latency_ms=round(elapsed * 1000, 2),
+        )
+        if self._observe is not None:
+            self._observe(decision, trace.cache_hit, elapsed)
         return decision
 
     async def _replay(self, pep_id: str, key: str, request: AuthorizationRequest) -> Decision | None:

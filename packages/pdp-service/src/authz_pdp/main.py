@@ -5,6 +5,7 @@ import contextlib
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
+from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -36,6 +39,7 @@ from authz_pdp.adapters.postgres.repositories import (
 from authz_pdp.adapters.redis.risk_store import RedisRiskStateStore
 from authz_pdp.api import admin, authorize, events, health, risk
 from authz_pdp.api import audit as audit_api
+from authz_pdp.api import metrics as metrics_api
 from authz_pdp.api import policy_sim as policy_sim_api
 from authz_pdp.api.body_limit import BodyLimitMiddleware
 from authz_pdp.api.errors import install_error_handlers
@@ -49,9 +53,11 @@ from authz_pdp.audit.partitions import maintain
 from authz_pdp.dashboard import routes as dashboard_routes
 from authz_pdp.dashboard import simulator as simulator_pages
 from authz_pdp.logs import configure_logging
+from authz_pdp.metrics import Metrics, watch_loop_lag
 from authz_pdp.policy_sim.ports import AuditReader, LiveRisk, PipReader, ReleaseReader
 from authz_pdp.policy_sim.runs import SimulationRuns
 from authz_pdp.policy_sim.service import PolicySimulator
+from authz_pdp.resilience import CircuitBreaker, State, guarded
 from authz_pdp.security.pep import parse_pep_keys
 from authz_pdp.seed.loader import load_seed, read_seed
 from authz_pdp.settings import Env, Settings
@@ -129,13 +135,50 @@ async def _fail_interrupted_runs(app: FastAPI) -> None:
         log.warning("simulation_runs_interrupted", runs=interrupted)
 
 
+def _breakers(settings: Settings) -> tuple[CircuitBreaker, CircuitBreaker]:
+    """One breaker per store; each raises the error type its store's fail-closed paths already catch."""
+    failures, seconds = settings.breaker_failures, settings.breaker_open_seconds
+    return (
+        CircuitBreaker(
+            "redis",
+            failures=failures,
+            open_seconds=seconds,
+            counted=(RedisError, OSError, TimeoutError),
+            raises=RedisConnectionError,
+        ),
+        CircuitBreaker(
+            "postgres",
+            failures=failures,
+            open_seconds=seconds,
+            counted=(SQLAlchemyError, OSError, TimeoutError),
+            raises=ConnectionError,
+        ),
+    )
+
+
+def _is_open(breaker: CircuitBreaker) -> float:
+    """1.0 while a breaker is not closed (the breaker gauge)."""
+    return float(breaker.state is not State.CLOSED)
+
+
+def _breaker_probe(*breakers: CircuitBreaker) -> Callable[[], Any]:
+    async def probe() -> bool | str:
+        # An open breaker means decisions run degraded or denied for up to breaker_open_seconds.
+        return "DEGRADED" if any(b.state is not State.CLOSED for b in breakers) else True
+
+    return probe
+
+
 def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> PolicyService:
     """Build the services that need the store clients and put them on ``app.state``."""
     runtime: PolicyRuntime = app.state.policy_runtime
     service = PolicyService(db, on_activate=runtime.swap)
-    subjects, devices = PostgresSubjectSource(db), PostgresDeviceRegistry(db)
+    redis_breaker, pg_breaker = _breakers(settings)
+    app.state.breakers = (redis_breaker, pg_breaker)
+    subjects = guarded(PostgresSubjectSource(db), pg_breaker)
+    devices = guarded(PostgresDeviceRegistry(db), pg_breaker)
     risk_service = RiskService(
-        RedisRiskStateStore(redis),
+        guarded(RedisRiskStateStore(redis), redis_breaker),
         subjects,
         devices,
         app.state.ip_table,
@@ -144,18 +187,28 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
     app.state.engine = db
     app.state.redis = redis
     app.state.policy_service = service
-    app.state.pip = (subjects, PostgresResourceSource(db), devices)
+    app.state.pip = (subjects, guarded(PostgresResourceSource(db), pg_breaker), devices)
     app.state.risk_service = risk_service
     app.state.event_history = PostgresEventHistory(db)
     app.state.event_ingestion = EventIngestion(app.state.event_history, risk_service)
-    caches = Caches(RedisKv(redis))
+    kv = guarded(RedisKv(redis), redis_breaker)
+    caches = Caches(kv)
     app.state.caches = caches
-    app.state.rate_limiter = RateLimiter(RedisKv(redis), settings.rate_limit_per_minute)
-    app.state.event_rate_limiter = RateLimiter(RedisKv(redis), settings.event_rate_limit_per_minute)
+    app.state.rate_limiter = RateLimiter(kv, settings.rate_limit_per_minute)
+    app.state.event_rate_limiter = RateLimiter(kv, settings.event_rate_limit_per_minute)
     app.state.audit = AuditWriter(
-        PostgresAuditSink(db), clock=app.state.clock, queue_size=settings.audit_queue_size
+        guarded(PostgresAuditSink(db), pg_breaker),
+        clock=app.state.clock,
+        queue_size=settings.audit_queue_size,
     )
-    app.state.probes = _probes(db, redis, runtime, settings.alembic_ini, app.state.audit)
+    metrics: Metrics = app.state.metrics
+    metrics.audit_queue.set_function(app.state.audit.pending)
+    metrics.audit_lost.set_function(lambda: app.state.audit.stats.lost)
+    for breaker in (redis_breaker, pg_breaker):
+        metrics.breaker_open.labels(breaker.name).set_function(partial(_is_open, breaker))
+    app.state.probes = _probes(db, redis, runtime, settings.alembic_ini, app.state.audit) | {
+        "breakers": _breaker_probe(redis_breaker, pg_breaker)
+    }
     app.state.simulation_runs = SimulationRuns(db, app.state.clock)
     app.state.policy_simulator = PolicySimulator(
         releases=ReleaseReader(db),
@@ -180,6 +233,7 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
             ips=app.state.ip_table,
             clock=app.state.clock,
             deadline_ms=settings.decision_deadline_ms,
+            observe=app.state.metrics.decision,
         )
     return service
 
@@ -193,6 +247,7 @@ def _init_state(
     app.state.decision_service = decision_service
     app.state.pep_keys = parse_pep_keys(settings.pep_api_keys)
     app.state.clock = clock
+    app.state.metrics = Metrics()
     app.state.probes = {}
     app.state.policy_runtime = PolicyRuntime()
     app.state.ip_table = load_ip_table(settings.seed_dir / "ip-intel.json")
@@ -208,6 +263,21 @@ def _warn_closed_apis(app: FastAPI, settings: Settings) -> None:
         log.warning("event_api_disabled", reason="AUTHZ_EVENT_PRODUCER_API_KEY not set")
     if settings.admin_password is None:
         log.warning("admin_api_disabled", reason="AUTHZ_ADMIN_USER or AUTHZ_ADMIN_PASSWORD not set")
+
+
+ROUTERS = (
+    authorize.router,
+    admin.router,
+    policy_sim_api.router,
+    events.router,
+    risk.router,
+    health.router,
+    metrics_api.router,
+    audit_api.router,
+    dashboard_routes.router,
+    simulator_pages.router,
+)
+"""Every router of the PDP, in registration order."""
 
 
 def create_app(
@@ -247,13 +317,14 @@ def create_app(
         reloader = asyncio.create_task(runtime.run(service, settings.policy_reload_seconds))
         audit: AuditWriter = app.state.audit
         audit_task = asyncio.create_task(audit.run())
+        lag = asyncio.create_task(watch_loop_lag(app.state.metrics))
         partitions = asyncio.create_task(maintain(db, months_ahead=settings.audit_partitions_ahead))
         _warn_closed_apis(app, settings)
         log.info("pdp_started", env=settings.env.value)
         try:
             yield
         finally:
-            await _stop(app.state.policy_simulator, reloader, partitions)
+            await _stop(app.state.policy_simulator, reloader, partitions, lag)
             await audit.stop(audit_task)
             await redis.aclose()
             if engine is None:
@@ -271,15 +342,8 @@ def create_app(
     _init_state(app, settings, decision_service, clock)
     install_error_handlers(app)
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
-    app.include_router(authorize.router)
-    app.include_router(admin.router)
-    app.include_router(policy_sim_api.router)
-    app.include_router(events.router)
-    app.include_router(risk.router)
-    app.include_router(health.router)
-    app.include_router(audit_api.router)
-    app.include_router(dashboard_routes.router)
-    app.include_router(simulator_pages.router)
+    for router in ROUTERS:
+        app.include_router(router)
     # CSS, the chart script and the vendored Chart.js only: no data, so no login needed to fetch them.
     app.mount(
         "/dashboard/static", StaticFiles(directory=dashboard_routes.STATIC_DIR), name="dashboard-static"
@@ -320,3 +384,10 @@ def _openapi(app: FastAPI) -> dict[str, Any]:
                 operation["security"] = [{"pepKey": []}]
     app.openapi_schema = doc
     return doc
+
+
+def app_from_environment() -> FastAPI:
+    """App factory for ``authz-pdp serve --workers N``: settings from the environment and ``.env``."""
+    from authz_pdp.settings import load_settings  # noqa: PLC0415
+
+    return create_app(load_settings())

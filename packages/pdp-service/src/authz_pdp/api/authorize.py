@@ -51,6 +51,8 @@ async def require_pep(request: Request) -> str:
             result = None  # the decision itself degrades to RISK_UNAVAILABLE; do not add a second failure
         if result is not None and not result.allowed:
             log.warning("rate_limited", pep_id=pep_id)
+            if (metrics := getattr(request.app.state, "metrics", None)) is not None:
+                metrics.rate_limited.labels("pep").inc()
             raise ApiError(
                 ErrorCode.RATE_LIMITED,
                 "too many requests for this PEP",
