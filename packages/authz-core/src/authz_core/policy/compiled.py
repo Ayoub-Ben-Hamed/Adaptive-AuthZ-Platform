@@ -1,6 +1,5 @@
 """The in-memory form of a release: frozen nodes with pre-parsed literals and an index by target."""
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import time
@@ -12,6 +11,7 @@ from authz_core.model.enums import Action, ResourceType
 from authz_core.pip.attributes import AttributeValue
 from authz_core.policy.catalog import AttrType
 from authz_core.policy.model import PolicyEffect, Tier
+from authz_core.policy.patterns import Pattern
 
 CompareOp = Literal["eq", "neq", "gt", "gte", "lt", "lte"]
 
@@ -60,7 +60,7 @@ class CMatches:
     """A string fully matches a pre-compiled pattern."""
 
     attr: str
-    pattern: re.Pattern[str]
+    pattern: Pattern
 
 
 @dataclass(frozen=True, slots=True)

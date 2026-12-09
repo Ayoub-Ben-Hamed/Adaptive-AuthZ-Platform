@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     risk_critical: int = 85
     pep_api_keys: SecretStr | None = None
     rate_limit_per_minute: int = Field(default=1200, gt=0)
+    event_rate_limit_per_minute: int = Field(default=3000, gt=0)
+    """Events per minute from the producer key (Module 9, threat T-08): a runaway producer cannot flood the
+    risk store and the event history."""
     decision_deadline_ms: int = Field(default=250, gt=0, le=5000)
     audit_queue_size: int = Field(default=1000, gt=0)
     audit_partitions_ahead: int = Field(default=3, ge=0, le=24)

@@ -14,6 +14,7 @@ from pydantic import Discriminator, Field, StringConstraints, Tag, field_validat
 
 from authz_core.model.base import Id, RequestModel
 from authz_core.model.enums import Action, ResourceType
+from authz_core.policy.patterns import PatternError, compile_pattern
 
 MAX_DEPTH = 8
 MAX_NODES = 64
@@ -141,8 +142,8 @@ class Matches(_Leaf):
         if _NESTED_QUANTIFIER.search(value):
             raise ValueError("nested quantifiers are not allowed (catastrophic backtracking)")
         try:
-            re.compile(value)
-        except re.error as exc:
+            compile_pattern(value)
+        except PatternError as exc:
             raise ValueError(f"invalid regular expression: {exc}") from None
         return value
 

@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI
-from sqlalchemy import update
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from authz_pdp.adapters.postgres.tables import policies, policy_state
@@ -223,8 +223,10 @@ async def test_s_2_52_a_release_that_no_longer_compiles_keeps_the_previous_one(
     async with running(fresh_engine, url_of(fresh_engine), redis_url) as (app, client):
         runtime: PolicyRuntime = app.state.policy_runtime
         before = runtime.release
-        # Simulate a hand edit in the database, which the PAP would never store.
+        # Simulate a hand edit in the database, which the PAP would never store. Since migration 0006 only
+        # a superuser who switches the triggers off can do it (threat T-06's residual risk).
         async with fresh_engine.begin() as conn:
+            await conn.execute(text("SET LOCAL session_replication_role = replica"))
             await conn.execute(
                 update(policies)
                 .where(policies.c.policy_id == "p1-company-documents")

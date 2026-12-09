@@ -3,7 +3,6 @@
 Every error is collected with a path, so an admin sees all problems of a release at once.
 """
 
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, time
@@ -53,6 +52,7 @@ from authz_core.policy.model import (
     Tier,
     Weekday,
 )
+from authz_core.policy.patterns import compile_pattern
 
 _ORDER_OPS = {"gt", "gte", "lt", "lte"}
 _ORDERED_KINDS = {Kind.INT, Kind.DECIMAL, Kind.DATETIME}
@@ -193,7 +193,7 @@ class _PolicyCompiler:
                 return CContainsSet(attr, frozenset(values), "any" if op == "contains_any" else "all")
             case Matches(value=pattern):
                 self._need(attr_type, {Kind.STRING}, "matches", path)
-                return CMatches(attr, re.compile(pattern))
+                return CMatches(attr, compile_pattern(pattern))
             case InCidr(value=networks):
                 self._need(attr_type, {Kind.IP}, "in_cidr", path)
                 return CCidr(attr, tuple(ip_network(n) for n in networks))
