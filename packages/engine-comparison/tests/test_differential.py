@@ -2,7 +2,6 @@
 discrepancy is listed and classified in ``tests/fixtures/engine-discrepancies.json``; an unlisted one fails,
 and so does a listed one that disappeared (the file must not go stale)."""
 
-
 import pytest
 
 from authz_compare.diff import DISCREPANCIES, Discrepancy, Kind, differ, known, matches

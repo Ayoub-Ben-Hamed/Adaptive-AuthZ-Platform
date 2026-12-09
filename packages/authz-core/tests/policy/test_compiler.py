@@ -32,7 +32,8 @@ def policy(condition: dict[str, Any] | None, **changes: Any) -> VersionedPolicy:
         "id": "p-test",
         "description": "test",
         "tier": "STANDARD",
-        "target": {"resource_types": ["document"], "actions": ["read"]},
+        # Expense is in the default target so literal tests may read resource.amount (expense only).
+        "target": {"resource_types": ["document", "expense"], "actions": ["read"]},
         "effect": "permit",
     } | changes
     if condition is not None:
@@ -231,3 +232,26 @@ def test_index_by_target_tier_and_priority() -> None:
     assert set(release.candidates(ResourceType.EXPENSE, Action.APPROVE)) == {Tier.GUARDRAIL}
     assert len(release.index) == len(ResourceType) * len(Action)
     assert "off" in {p.id for p in release.policies}
+
+
+AMOUNT = leaf("resource.amount", "lte", value="100.00")
+
+
+def test_s_8_09_an_attribute_no_targeted_type_has_does_not_compile() -> None:
+    """Module 8 gap, from Cedar's per-type schema: documents have no amount, so a document policy reading it
+    would be UNKNOWN forever. Also through a named condition."""
+    documents = {"resource_types": ["document"], "actions": ["read"]}
+    message = "'resource.amount' exists only on expense; this policy targets document"
+    assert issues(policy(AMOUNT, target=documents)) == [("policies.p-test.condition.attr", message)]
+    via_ref = issues(policy({"ref": "cheap"}, target=documents), conditions=(named("cheap", AMOUNT),))
+    assert via_ref == [("conditions.cheap.condition.attr", message)]
+
+
+@pytest.mark.parametrize(
+    "types",
+    [["expense"], ["document", "expense"], ["*"]],
+    ids=["expense", "mixed", "wildcard"],
+)
+def test_a_target_with_one_owning_type_may_read_it(types: list[str]) -> None:
+    compiled = compile_release([policy(AMOUNT, target={"resource_types": types, "actions": ["approve"]})], [])
+    assert len(compiled.policies) == 1

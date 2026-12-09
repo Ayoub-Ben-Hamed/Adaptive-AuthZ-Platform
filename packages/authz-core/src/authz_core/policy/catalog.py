@@ -84,3 +84,10 @@ CATALOG: Mapping[str, AttrType] = {
     "env.country": STRING,
 }
 """Exactly the paths ``build_attributes`` can produce (a test compares the two)."""
+
+RESOURCE_ONLY: Mapping[str, frozenset[ResourceType]] = {
+    "resource.amount": frozenset({ResourceType.EXPENSE}),
+}
+"""Attributes that exist only on some resource types (Module 8, from Cedar's per-type schema). A policy
+whose target names none of them cannot read the attribute: the compiler refuses it instead of compiling a
+condition that is UNKNOWN forever. Matches the ``Resource`` model, which refuses an amount elsewhere."""

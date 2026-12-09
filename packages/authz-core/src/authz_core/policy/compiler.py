@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from authz_core.model.enums import Action, ResourceType
 from authz_core.pip.attributes import AttributeValue
-from authz_core.policy.catalog import CATALOG, AttrType, Kind
+from authz_core.policy.catalog import CATALOG, RESOURCE_ONLY, AttrType, Kind
 from authz_core.policy.compiled import (
     CAll,
     CAny,
@@ -96,11 +96,13 @@ class _PolicyCompiler:
         catalog: Mapping[str, AttrType],
         issues: list[CompileIssue],
         permits: bool | None,
+        resource_types: frozenset[ResourceType] | None = None,
     ) -> None:
         self._conditions = conditions
         self._catalog = catalog
         self._issues = issues
         self._permits = permits
+        self._resource_types = resource_types
 
     def compile(self, node: Node, path: str, refs: tuple[str, ...] = ()) -> CNode | None:
         try:
@@ -163,6 +165,11 @@ class _PolicyCompiler:
         attr_type = self._catalog.get(attr)
         if attr_type is None:
             raise self._abort(path, f"unknown attribute {attr!r}")
+        owners = RESOURCE_ONLY.get(attr)
+        if owners is not None and self._resource_types is not None and not owners & self._resource_types:
+            exists_on = ", ".join(sorted(t.value for t in owners))
+            targets = ", ".join(sorted(t.value for t in self._resource_types))
+            raise self._abort(path, f"{attr!r} exists only on {exists_on}; this policy targets {targets}")
         return attr_type
 
     def _leaf(self, node: Node, path: str, negated: bool) -> CNode:
@@ -327,7 +334,16 @@ def _compile_policy(
     condition: CNode | None = None
     if policy.condition is not None:
         before = len(issues)
-        compiler = _PolicyCompiler(conditions, catalog, issues, permits=policy.effect.value != "deny")
+        types = policy.target.resource_types
+        compiler = _PolicyCompiler(
+            conditions,
+            catalog,
+            issues,
+            permits=policy.effect.value != "deny",
+            resource_types=None
+            if "*" in types
+            else frozenset(t for t in types if isinstance(t, ResourceType)),
+        )
         condition = compiler.compile(policy.condition, f"{path}.condition")
         if len(issues) > before:
             return None

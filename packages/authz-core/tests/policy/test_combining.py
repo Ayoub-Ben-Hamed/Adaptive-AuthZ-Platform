@@ -50,6 +50,8 @@ OWNER = {"attr": "resource.owner_id", "op": "eq", "attr_ref": "subject.id"}
 LEGAL_HOLD = {"attr": "resource.tags", "op": "contains", "value": "legal-hold"}
 FINANCE_READS = {"attr": "action", "op": "eq", "value": "read"}
 BROKEN = {"attr": "resource.amount", "op": "lte", "value": "1.00"}  # amount is mistyped in BROKEN_BAG
+# Only expenses have an amount (Module 8): the broken policies target both types to stay compilable.
+BOTH = {"resource_types": ["document", "expense"], "actions": ["delete"]}
 
 
 @pytest.mark.parametrize(
@@ -101,7 +103,7 @@ def test_concepts_set_one_three_algorithms_three_answers() -> None:
 
 def test_concepts_set_two_a_broken_permit() -> None:
     """A owner may delete, D a permit that fails: only first-applicable lets the failure decide."""
-    a, d = compiled(versioned("a-owner-delete", OWNER), versioned("d-broken", BROKEN))
+    a, d = compiled(versioned("a-owner-delete", OWNER), versioned("d-broken", BROKEN, target=BOTH))
     bag = BOB_DELETES_LEGAL_HOLD | {"resource.amount": "oops"}
     assert evaluate_set(Algorithm.DENY_OVERRIDES, [d, a], bag)[0] is Outcome.PERMIT
     assert evaluate_set(Algorithm.PERMIT_OVERRIDES, [d, a], bag)[0] is Outcome.PERMIT
@@ -110,7 +112,9 @@ def test_concepts_set_two_a_broken_permit() -> None:
 
 def test_concepts_set_three_a_broken_deny() -> None:
     """A owner may delete, E a deny that fails: deny-overrides refuses, permit-overrides grants."""
-    a, e = compiled(versioned("a-owner-delete", OWNER), versioned("e-broken-deny", BROKEN, effect="deny"))
+    a, e = compiled(
+        versioned("a-owner-delete", OWNER), versioned("e-broken-deny", BROKEN, effect="deny", target=BOTH)
+    )
     bag = BOB_DELETES_LEGAL_HOLD | {"resource.amount": "oops"}
     assert evaluate_set(Algorithm.DENY_OVERRIDES, [a, e], bag)[0] is Outcome.INDETERMINATE_D
     assert evaluate_set(Algorithm.PERMIT_OVERRIDES, [a, e], bag)[0] is Outcome.PERMIT
