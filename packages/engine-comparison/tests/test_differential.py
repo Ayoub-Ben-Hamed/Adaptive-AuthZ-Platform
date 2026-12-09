@@ -2,40 +2,19 @@
 discrepancy is listed and classified in ``tests/fixtures/engine-discrepancies.json``; an unlisted one fails,
 and so does a listed one that disappeared (the file must not go stale)."""
 
-import json
-from pathlib import Path
-from typing import Any
 
 import pytest
 
 from authz_compare.diff import DISCREPANCIES, Discrepancy, Kind, differ, known, matches
 from authz_compare.engine import AVAILABLE, UNAVAILABLE_REASON
+from authz_compare.fixture import cases, seed_release
 from authz_compare.runner import CedarEvaluator
 from authz_core.policy.codec import decode_attributes
 from authz_core.policy.combining import evaluate
-from authz_core.policy.compiled import CompiledRelease
-from authz_core.policy.compiler import VersionedPolicy, compile_release
-from authz_core.policy.model import NamedCondition, Policy
 
 pytestmark = pytest.mark.skipif(not AVAILABLE, reason=UNAVAILABLE_REASON)
 
-REPOSITORY = Path(__file__).resolve().parents[3]
-SEED = REPOSITORY / "packages" / "pdp-service" / "seed"
-CASES: list[dict[str, Any]] = json.loads(
-    (REPOSITORY / "tests" / "fixtures" / "policy-scenarios.json").read_text(encoding="utf-8")
-)["cases"]
-
-
-def seed_release() -> CompiledRelease:
-    """Our compiled seed release, exactly as the PDP compiles it."""
-    return compile_release(
-        [
-            VersionedPolicy(Policy.model_validate_json(p.read_bytes()), 1)
-            for p in sorted(SEED.glob("policies/*.json"))
-        ],
-        [NamedCondition.model_validate_json(p.read_bytes()) for p in sorted(SEED.glob("conditions/*.json"))],
-        release_no=1,
-    )
+CASES = cases()
 
 
 @pytest.fixture(scope="module")
