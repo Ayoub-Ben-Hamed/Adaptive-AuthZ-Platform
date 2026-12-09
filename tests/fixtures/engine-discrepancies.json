@@ -1,0 +1,14 @@
+{
+  "format": "engine-discrepancies/1",
+  "description": "Every case of tests/fixtures/policy-scenarios.json on which our evaluator and the Cedar translation (packages/engine-comparison/cedar/policies) disagree, classified by hand (Module 8). The differential test fails on an unlisted discrepancy and on a listed one that no longer occurs. The scenario fixture itself is never edited to make a discrepancy disappear.",
+  "classes": ["bug in our engine", "bug in the translation", "intended semantic difference", "feature gap"],
+  "discrepancies": [
+    {
+      "case": "X-21",
+      "class": "feature gap",
+      "ours": {"result": "NOT_APPLICABLE", "matched": [], "max_age": null, "advice": []},
+      "cedar": {"result": "PERMIT", "matched": ["b1-ops-break-glass"], "max_age": 300, "advice": ["AUDIT_ALERT"]},
+      "reason": "B1 requires the ticket to match ^INC-[0-9]{1,10}$. Cedar has no regular expressions; the closest operator, like \"INC-*\", accepts INC-12345678901 (11 digits). Not fixable in the translation without moving the check out of the policy (a precomputed ticket_valid flag from the PIP). Kept visible: our engine is stricter here, and the difference grants break-glass access in Cedar."
+    }
+  ]
+}
