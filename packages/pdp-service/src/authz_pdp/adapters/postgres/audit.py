@@ -10,6 +10,7 @@ lands on ``ON CONFLICT DO NOTHING`` with the same sequence number instead of for
 import asyncio
 import contextlib
 import socket
+import time
 import uuid
 from collections import deque
 from collections.abc import Callable, Sequence
@@ -135,8 +136,10 @@ class AuditWriter:
         batch_size: int = 100,
         backoff: tuple[float, float] = (0.1, 2.0),
         writer_id: uuid.UUID | None = None,
+        observe: Callable[[int, float], None] | None = None,
     ) -> None:
         self._sink = sink
+        self._observe = observe
         self._clock = clock
         self.queue_size = queue_size
         self._batch_size = batch_size
@@ -260,6 +263,7 @@ class AuditWriter:
             if not batch:
                 continue
             self._in_flight = len(batch)
+            started = time.perf_counter()
             try:
                 await self._sink.write([row for _, row in batch], self._info)
             except Exception as exc:  # noqa: BLE001 (store errors and bugs alike: rows stay, waiters learn it)
@@ -276,6 +280,8 @@ class AuditWriter:
                 delay = min(delay * 2, self._backoff[1])
                 continue
             self._in_flight = 0
+            if self._observe is not None:
+                self._observe(len(batch), time.perf_counter() - started)
             delay = self._backoff[0]
             self._info = None
             self._stuck = []

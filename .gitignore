@@ -32,3 +32,4 @@ Thumbs.db
 docs/*
 !docs/api/
 CLAUDE.md
+load-out/

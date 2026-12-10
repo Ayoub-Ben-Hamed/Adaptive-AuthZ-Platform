@@ -54,6 +54,18 @@ class Metrics:
             buckets=LAG_BUCKETS,
             registry=self.registry,
         )
+        self.audit_batch_seconds = Histogram(
+            "authz_audit_batch_seconds",
+            "Time to write one audit batch (a waited record waits for the batch in flight and its own)",
+            buckets=LATENCY_BUCKETS,
+            registry=self.registry,
+        )
+        self.audit_batch_rows = Histogram(
+            "authz_audit_batch_rows",
+            "Records per audit batch",
+            buckets=(1, 2, 5, 10, 20, 50, 100, 200),
+            registry=self.registry,
+        )
         self.audit_queue = Gauge("authz_audit_queue_depth", "Audit records waiting", registry=self.registry)
         self.audit_lost = Gauge(
             "authz_audit_lost_total", "Audit records lost since start", registry=self.registry
@@ -78,6 +90,11 @@ class Metrics:
         self.audit_lost.set_function(audit_lost)
         for name, is_open in breakers_open.items():
             self.breaker_open.labels(name).set_function(is_open)
+
+    def audit_batch(self, rows: int, seconds: float) -> None:
+        """One audit batch written."""
+        self.audit_batch_rows.observe(rows)
+        self.audit_batch_seconds.observe(seconds)
 
     def decision(self, decision: Decision, cache_hit: bool, seconds: float) -> None:
         """Record one decision."""

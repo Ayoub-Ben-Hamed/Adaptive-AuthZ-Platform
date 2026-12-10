@@ -196,12 +196,13 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
     app.state.caches = caches
     app.state.rate_limiter = RateLimiter(kv, settings.rate_limit_per_minute)
     app.state.event_rate_limiter = RateLimiter(kv, settings.event_rate_limit_per_minute)
+    metrics: Metrics = app.state.metrics
     app.state.audit = AuditWriter(
         guarded(PostgresAuditSink(db), pg_breaker),
         clock=app.state.clock,
         queue_size=settings.audit_queue_size,
+        observe=metrics.audit_batch,
     )
-    metrics: Metrics = app.state.metrics
     audit: AuditWriter = app.state.audit
     metrics.watch(
         audit_pending=lambda: audit.pending,

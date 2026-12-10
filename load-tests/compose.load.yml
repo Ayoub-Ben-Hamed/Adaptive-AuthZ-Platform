@@ -1,0 +1,21 @@
+# Load-test overrides for the PDP container (Module 9, plan E1): the scratch database authz_load, Redis
+# database 3, rate limits out of the way, no seeding (load-tests/data.py seeded authz_load), and the tuning
+# variables as environment knobs. Used only by load-tests/run.sh:
+#   docker compose -f docker-compose.yml -f load-tests/compose.load.yml --profile apps up -d --wait pdp
+services:
+  pdp:
+    environment:
+      AUTHZ_DATABASE_URL: postgresql+asyncpg://authz_app:${AUTHZ_APP_DB_PASSWORD:-}@postgres:5432/authz_load
+      AUTHZ_OWNER_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-authz}:${POSTGRES_PASSWORD}@postgres:5432/authz_load
+      AUTHZ_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/3
+      AUTHZ_SEED_ON_STARTUP: "false"
+      AUTHZ_RATE_LIMIT_PER_MINUTE: "10000000"
+      AUTHZ_EVENT_RATE_LIMIT_PER_MINUTE: "10000000"
+      AUTHZ_DB_POOL_SIZE: ${LOAD_DB_POOL_SIZE:-10}
+      AUTHZ_LOG_LEVEL: ${LOAD_LOG_LEVEL:-INFO}
+    command:
+      - sh
+      - -c
+      - >-
+        alembic -c /app/alembic.ini upgrade head && authz-pdp db-user &&
+        exec authz-pdp serve --host 0.0.0.0 --port 8080 --workers ${LOAD_WORKERS:-1}
