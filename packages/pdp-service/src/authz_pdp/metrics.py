@@ -7,6 +7,7 @@ Cache hit ratio is a query:
 
 import asyncio
 import time
+from collections.abc import Callable, Mapping
 
 import structlog
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
@@ -63,6 +64,20 @@ class Metrics:
             ["store"],
             registry=self.registry,
         )
+
+    def watch(
+        self,
+        *,
+        audit_pending: Callable[[], int],
+        audit_lost: Callable[[], int],
+        breakers_open: Mapping[str, Callable[[], float]],
+    ) -> None:
+        """Gauges read at scrape time. Typed here because prometheus-client's ``set_function`` is not: a
+        value passed instead of a callable type-checked and failed only at the first scrape (Module 9)."""
+        self.audit_queue.set_function(audit_pending)
+        self.audit_lost.set_function(audit_lost)
+        for name, is_open in breakers_open.items():
+            self.breaker_open.labels(name).set_function(is_open)
 
     def decision(self, decision: Decision, cache_hit: bool, seconds: float) -> None:
         """Record one decision."""

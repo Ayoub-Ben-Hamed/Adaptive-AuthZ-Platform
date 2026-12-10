@@ -202,10 +202,12 @@ def _wire(app: FastAPI, settings: Settings, db: AsyncEngine, redis: Redis) -> Po
         queue_size=settings.audit_queue_size,
     )
     metrics: Metrics = app.state.metrics
-    metrics.audit_queue.set_function(app.state.audit.pending)
-    metrics.audit_lost.set_function(lambda: app.state.audit.stats.lost)
-    for breaker in (redis_breaker, pg_breaker):
-        metrics.breaker_open.labels(breaker.name).set_function(partial(_is_open, breaker))
+    audit: AuditWriter = app.state.audit
+    metrics.watch(
+        audit_pending=lambda: audit.pending,
+        audit_lost=lambda: audit.stats.lost,
+        breakers_open={b.name: partial(_is_open, b) for b in (redis_breaker, pg_breaker)},
+    )
     app.state.probes = _probes(db, redis, runtime, settings.alembic_ini, app.state.audit) | {
         "breakers": _breaker_probe(redis_breaker, pg_breaker)
     }

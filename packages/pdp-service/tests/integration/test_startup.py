@@ -1,4 +1,6 @@
-"""The real lifespan against real stores: readiness, seed on startup, and fail closed with Postgres down."""
+"""The real lifespan against real stores: readiness, seed on startup, ``/metrics`` with the production
+wiring (the harness bypasses it; a gauge wired to a value instead of a callable failed only here), and fail
+closed with Postgres down."""
 
 from datetime import UTC, datetime
 
@@ -11,6 +13,7 @@ from authz_pdp.settings import Env, Settings
 from .conftest import PDP_DIR
 
 PEP_KEY = "startup-pep-key-0123456789"
+AUDITOR = ("auditor", "startup-auditor-password")
 
 
 def settings(database_url: str, redis_url: str, **changes: object) -> Settings:
@@ -27,7 +30,16 @@ def settings(database_url: str, redis_url: str, **changes: object) -> Settings:
 
 async def test_app_starts_seeds_and_is_ready(migrated: str, redis_url: str, app_role: str) -> None:
     # Served as the runtime role; the seed runs as the owner (the runtime role cannot write subjects).
-    app = create_app(settings(app_role, redis_url, seed_on_startup=True, owner_database_url=migrated))
+    app = create_app(
+        settings(
+            app_role,
+            redis_url,
+            seed_on_startup=True,
+            owner_database_url=migrated,
+            auditor_user=AUDITOR[0],
+            auditor_password=AUDITOR[1],
+        )
+    )
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as client:
@@ -42,6 +54,15 @@ async def test_app_starts_seeds_and_is_ready(migrated: str, redis_url: str, app_
                 "breakers": "UP",
             }
             assert (await client.get("/health/live")).json() == {"status": "UP"}
+            scraped = await client.get("/metrics", auth=AUDITOR)
+            assert scraped.status_code == 200, scraped.text
+            for line in (
+                "authz_audit_queue_depth 0.0",
+                "authz_audit_lost_total 0.0",
+                'authz_breaker_open{store="redis"} 0.0',
+                'authz_breaker_open{store="postgres"} 0.0',
+            ):
+                assert line in scraped.text, line
 
 
 async def test_s_1_30_postgres_down_is_not_ready_and_still_denies(redis_url: str) -> None:

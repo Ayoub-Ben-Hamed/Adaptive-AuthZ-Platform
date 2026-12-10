@@ -18,7 +18,8 @@ COPY packages/pdp-service/alembic.ini /app/alembic.ini
 COPY packages/pdp-service/migrations /app/migrations
 COPY packages/pdp-service/seed /app/seed
 COPY tests/fixtures/policy-scenarios.json /app/fixtures/policy-scenarios.json
-ENV PATH=/opt/venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AUTHZ_SEED_DIR=/app/seed AUTHZ_ALEMBIC_INI=/app/alembic.ini \n    AUTHZ_POLICY_SCENARIOS=/app/fixtures/policy-scenarios.json
+ENV PATH=/opt/venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AUTHZ_SEED_DIR=/app/seed AUTHZ_ALEMBIC_INI=/app/alembic.ini \
+    AUTHZ_POLICY_SCENARIOS=/app/fixtures/policy-scenarios.json
 WORKDIR /app
 USER authz
 EXPOSE 8080

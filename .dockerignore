@@ -13,3 +13,5 @@ tests
 .pytest_cache
 .hypothesis
 CLAUDE.md
+# The policy simulator's compare runs the scenario fixture (Module 7): the one test file the PDP image needs.
+!tests/fixtures/policy-scenarios.json
