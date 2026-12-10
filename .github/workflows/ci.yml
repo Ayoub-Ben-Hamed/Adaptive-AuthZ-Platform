@@ -1,0 +1,48 @@
+# Module 9 CI: the same commands as CLAUDE.md, on every push and pull request.
+# Action versions checked on their GitHub release pages on 2026-12-10 and at least two weeks old then
+# (checkout v7.0.1 of 2026-07-20, setup-uv v10.4.0 of 2026-11-20); uv matches the Dockerfile.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0 # the history secret scan reads every commit
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.10"
+      - run: uv sync --frozen
+      - name: Lint and format
+        run: |
+          uv run ruff check packages tools load-tests
+          uv run ruff format --check packages tools load-tests
+      - name: Type check
+        run: uv run mypy packages tools load-tests
+      - name: Tests with branch coverage (integration tests use Docker through testcontainers)
+        run: uv run pytest packages --cov --cov-report=term
+      - name: Dependency vulnerabilities
+        run: |
+          uv export --frozen --all-packages --no-emit-workspace --no-hashes -q -o requirements-audit.txt
+          uv run pip-audit -r requirements-audit.txt --no-deps --disable-pip --progress-spinner off
+      - name: Secrets in the git history
+        run: uv run python tools/scan_history.py
+
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build the PDP and demo images (a broken Dockerfile went unnoticed from Module 7 to 9)
+        run: |
+          docker build -f packages/pdp-service/Dockerfile -t authz-pdp:ci .
+          docker build -f packages/demo-app/Dockerfile -t authz-demo:ci .

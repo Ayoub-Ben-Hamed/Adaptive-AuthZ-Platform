@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SECRET_NAME = re.compile(r"(PASSWORD|SECRET|KEY|TOKEN|DATABASE_URL)", re.IGNORECASE)
 PLACEHOLDERS = {"", "change-me", "changeme"}
 PATTERNS = {
-    "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    # The header alone is not a leak (tests name it); a key has a base64 body after it.
+    "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[A-Za-z0-9+/=]{40,}"),
     "aws access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "bearer token": re.compile(r"Bearer\s+[A-Za-z0-9\-._~+/]{30,}"),
     "password in url": re.compile(r"://[^\s:/@]+:(?!change-me)(?!\$\{)[^\s@/]{6,}@"),

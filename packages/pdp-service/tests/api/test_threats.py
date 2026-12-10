@@ -337,7 +337,9 @@ def test_t13_the_history_scan_finds_a_planted_secret() -> None:
     assert spec.loader is not None
     scan = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(scan)
-    assert scan.PATTERNS["private key"].search("-----BEGIN RSA PRIVATE KEY-----")
+    header = "-----BEGIN RSA PRIVATE KEY-----"
+    assert scan.PATTERNS["private key"].search(header + "\n" + "MIIEow" * 10)
+    assert not scan.PATTERNS["private key"].search(header)  # a name, not a key
     assert scan.PATTERNS["aws access key"].search("AKIA" + "A" * 16)
     assert scan.PATTERNS["password in url"].search("postgresql://authz:s3cr3tvalue@db/authz")
     assert not scan.PATTERNS["password in url"].search("postgresql://authz:change-me@db/authz")
