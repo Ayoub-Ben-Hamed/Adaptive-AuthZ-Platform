@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 
 from authz_core.model import AuthEvent, RiskLevel
 from authz_pdp.api.errors import ApiError, ErrorCode, FieldError, Problem, from_validation_error
+from authz_pdp.application.decision_service import STORE_ERRORS
 from authz_pdp.application.event_ingestion import EventInFutureError, EventIngestion, RiskUnavailableError
 from authz_pdp.security.api_keys import require_event_producer
 
@@ -86,6 +87,12 @@ async def post_event(request: Request) -> JSONResponse:
         ) from exc
     except RiskUnavailableError as exc:
         raise ApiError(ErrorCode.RISK_UNAVAILABLE, str(exc)) from exc
+    except STORE_ERRORS as exc:
+        # The event history (Postgres) or a PIP read failed: a store outage, not a bug. The producer resends;
+        # the history row, if written, is still pending and is applied then (Module 3, idempotency gate).
+        raise ApiError(
+            ErrorCode.STORE_UNAVAILABLE, "the event store is unavailable; resend the event later"
+        ) from exc
     metrics = getattr(request.app.state, "metrics", None)
     if metrics is not None:
         metrics.events.labels(event.type.value, result.status).inc()

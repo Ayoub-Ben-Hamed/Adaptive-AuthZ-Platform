@@ -780,6 +780,7 @@
           "FORBIDDEN",
           "EVENT_IN_FUTURE",
           "RISK_UNAVAILABLE",
+          "STORE_UNAVAILABLE",
           "RATE_LIMITED",
           "IDEMPOTENCY_CONFLICT",
           "RELEASE_NOT_DRAFT",

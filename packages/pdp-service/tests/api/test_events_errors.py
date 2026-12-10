@@ -1,4 +1,5 @@
-"""Event API errors decided before any store is touched (S-3-35, S-3-38, S-3-41 to S-3-43)."""
+"""Event API errors decided before any store is touched (S-3-35, S-3-38, S-3-41 to S-3-43), and a store
+outage answered 503 STORE_UNAVAILABLE, not 500 (Module 9 review: the producer resends; it is not a bug)."""
 
 import base64
 import json
@@ -8,6 +9,7 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from authz_pdp.api.events import EVENT_EXAMPLE
 from authz_pdp.application.event_ingestion import EventIngestion
@@ -102,3 +104,32 @@ async def test_event_at_the_future_bound_passes_the_check(client: httpx.AsyncCli
     body = EVENT_EXAMPLE | {"occurred_at": "2026-11-23T08:56:00Z"}
     response = await client.post(URL, content=json.dumps(body), headers=JSON | {"X-Api-Key": KEY})
     assert response.status_code == 500
+
+
+class DownHistory:
+    """The event history with Postgres unreachable."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    async def insert(self, *_: Any) -> bool:
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError(),
+        OperationalError("INSERT", {}, ConnectionRefusedError()),
+        ConnectionError("breaker open"),
+    ],
+    ids=["connect-timeout", "operational", "breaker-open"],
+)
+async def test_a_store_outage_is_503_store_unavailable(error: Exception) -> None:
+    app = create_app(app_settings(), clock=lambda: NOW)
+    app.state.event_ingestion = EventIngestion(DownHistory(error), Unreachable())  # type: ignore[arg-type]
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://pdp") as c:
+        response = await c.post(URL, content=json.dumps(EVENT_EXAMPLE), headers=JSON | {"X-Api-Key": KEY})
+    assert (response.status_code, response.json()["code"]) == (503, "STORE_UNAVAILABLE")
+    assert "decision" not in response.json()
