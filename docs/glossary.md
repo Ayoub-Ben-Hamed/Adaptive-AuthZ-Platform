@@ -225,3 +225,6 @@
 | Sabotage check | (here) Disabling a mitigation once and observing its test fail; a test that cannot fail proves nothing. |
 | STRIDE | Threat classes per trust boundary: Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege. |
 | Chaos proxy | (here) Test TCP proxy in front of a store that can pass, refuse, hang or delay traffic. |
+| ADR (short) | (here, Module 10) One-page record in `docs/adr/`: context, decision, rejected alternatives, consequences, where in the code. The full decision log stays in `tech-choices.md`. |
+| Rehearsal | (here) `tools/demo.py run`: every demo scene through the APIs with its decision checked; doubles as the demo's fallback. |
+| Published docs | (here) The reviewer-facing subset of `docs/` tracked by git through `.gitignore` exceptions; the rest are working notes. |
