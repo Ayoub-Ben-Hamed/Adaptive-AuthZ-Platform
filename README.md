@@ -112,7 +112,7 @@ ok  5 dashboard: 200 at /dashboard
 ok  6 simulator, draft 2 against the active release: 1 of 56 scenarios change (D-20)
 ```
 
-- Demo app: http://127.0.0.1:8081 (users `alice`, `bob`, `carol`, ...; the password is `AUTHZ_DEMO_PASSWORD` in `.env`).
+- Demo app: http://127.0.0.1:8081 (users `alice`, `bob`, `carol`, ...; the password is `AUTHZ_DEMO_PASSWORD` in `.env`). In its container it cannot show the simulated phone that receives MFA codes; for the step-up scenes run it on the host as the [demo script](docs/demo-script.md) shows (`docker compose stop demo`, then `uv run authz-demo serve`).
 - Dashboard: http://127.0.0.1:8090/dashboard (user `auditor`, password `AUTHZ_AUDITOR_PASSWORD`).
 - Simulator: http://127.0.0.1:8090/admin/simulator (user `admin`, password `AUTHZ_ADMIN_PASSWORD`).
 - Stop: `docker compose --profile apps down`. If you generate a new `.env` later, also remove the old database volume (`down -v`): Postgres keeps the passwords it was created with.
