@@ -197,7 +197,8 @@ def run(pdp: Pdp) -> None:
     device = f"dev-unknown-{tag}"  # new on every run: R2 (new device) must fire each rehearsal
     score = pdp.login("alice", risky, ip=ABROAD, device=device)
     risk = score.get("risk") or {}
-    print(f"    login from {ABROAD} on an unknown device: risk {risk.get('score')} {risk.get('level')}")
+    rules = ", ".join(f"{k} {v}" for k, v in sorted((risk.get("rules") or {}).items()))
+    print(f"    login from {ABROAD}, unknown device: risk {risk.get('score')} {risk.get('level')} ({rules})")
     stepped = pdp.authorize("alice", risky, "document", "fin-042", "read", ip=ABROAD, device_id=device)
     check(Scene("2a the same read from that session", "STEP_UP", "POLICY_PERMIT"), stepped)
     pdp.event("STEP_UP_SUCCESS", "alice", risky, ABROAD, device)

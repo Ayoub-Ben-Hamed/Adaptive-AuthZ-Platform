@@ -28,8 +28,16 @@ docker/data/
 .DS_Store
 Thumbs.db
 
-# Local docs and assistant instructions stay untracked, except the exported API artifacts (drift tests read them)
+# Working notes, module docs, interview and CV material stay untracked. Published: the exported API artifacts
+# (drift tests read them) and the reviewer-facing docs the README links to (Module 10, plan G1).
 docs/*
 !docs/api/
+!docs/adr/
+!docs/architecture.md
+!docs/decision-model.md
+!docs/risk-engine-design.md
+!docs/threat-model.md
+!docs/glossary.md
+!docs/demo-script.md
 CLAUDE.md
 load-out/
