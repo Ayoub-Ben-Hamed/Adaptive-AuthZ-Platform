@@ -3,21 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Acme portal{% endblock %}</title>
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Acme portal{% endblock %} | Acme</title>
   <link rel="stylesheet" href="/static/site.css">
+  {% block head %}{% endblock %}
 </head>
-<body>
-<header>
-  <strong>Acme portal</strong>
+<body class="{% block body_class %}{% endblock %}">
+<header class="top">
+  <a class="brand" href="/">{% include "_mark.html" %}Acme <span class="product">Portal</span></a>
+  <nav aria-label="Main">
+    {% if session %}<a href="/">Home</a>{% endif %}
+    {% if lab %}<a href="/lab">Lab</a>{% endif %}
+  </nav>
   {% if session %}
-    <a href="/">Home</a>
-    <span>{{ session.user_id }} ({{ session.acr }})</span>
+  <div class="account">
+    <div class="user"><span class="avatar" aria-hidden="true">{{ session.user_id[:1] }}</span>
+      <span class="name">{{ session.user_id }}<small>Signed in with {{ session.acr }}</small></span></div>
     <form method="post" action="/logout">
       <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-      <button type="submit">Sign out</button>
+      <button type="submit" class="secondary small">Sign out</button>
     </form>
+  </div>
   {% endif %}
-  {% if lab %}<a href="/lab">Lab</a>{% endif %}
 </header>
 <main>
 {% block content %}{% endblock %}

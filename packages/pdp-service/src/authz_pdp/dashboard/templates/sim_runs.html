@@ -1,26 +1,26 @@
 {% extends "sim_base.html" %}
 {% block title %}Runs{% endblock %}
 {% block body %}
-<div class="head"><h1>Simulation runs</h1></div>
+<div class="head"><div class="titles"><span class="eyebrow">Impact analysis</span><h1>Simulation runs</h1></div></div>
 <section class="card">
-<table>
+<div class="scroll"><table>
   <thead><tr><th>Run</th><th>Kind</th><th>Status</th><th>Candidate</th><th>Baseline</th><th class="num">Rows</th><th class="num">Changed</th><th>Created</th></tr></thead>
   <tbody>
   {% for r in runs %}
     <tr>
       <td class="mono"><a href="/admin/simulator/runs/{{ r.run_id }}">{{ r.run_id | string | truncate(13, true, "") }}</a></td>
       <td>{{ r.kind.value }}</td>
-      <td><span class="status {{ {'done': 'good', 'failed': 'critical', 'running': 'warning', 'queued': 'warning'}[r.status.value] }}"><span class="dot"></span>{{ r.status.value }}</span>{% if r.error %} <span class="reasons">{{ r.error }}</span>{% endif %}</td>
+      <td><span class="status {{ {'done': 'good', 'failed': 'critical', 'running': 'warning', 'queued': 'warning'}[r.status.value] }}"><span class="dot" aria-hidden="true"></span>{{ r.status.value }}</span>{% if r.error %} <span class="reasons">{{ r.error }}</span>{% endif %}</td>
       <td class="mono">{{ r.candidate_release_no }}</td>
       <td class="mono">{{ r.baseline_release_no if r.baseline_release_no else "per record" }}</td>
       <td class="num">{{ (r.summary or r.progress).get("rows", "") }}</td>
       <td class="num">{{ (r.summary or r.progress).get("changed", "") }}</td>
-      <td>{{ r.created_at | when }} <span class="muted">{{ r.created_by }}</span></td>
+      <td class="nowrap">{{ r.created_at | when }} <span class="muted">{{ r.created_by }}</span></td>
     </tr>
   {% else %}
-    <tr><td colspan="8" class="muted">No runs yet. Compare a draft on the Releases page.</td></tr>
+    <tr><td colspan="8" class="empty">No runs yet. Compare a draft on the <a href="/admin/simulator/releases">Releases</a> page.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 </section>
 {% endblock %}

@@ -1,9 +1,15 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Access denied{% endblock %}
+{% block body_class %}centered{% endblock %}
 {% block content %}
 <div class="card">
+  <div class="state-icon bad">{{ icon("lock", 22) }}</div>
   <h1>Access denied</h1>
-  {% if mfa_hint %}<p>This needs multi-factor authentication, which is not available for your account or channel. Ask the help desk to enroll MFA.</p>{% endif %}
-  <p class="muted">Decision <code>{{ decision_id }}</code>. Quote it to the help desk.</p>
+  {% if mfa_hint %}<p class="lead">This needs multi-factor authentication, which is not available for your account or channel. Ask the help desk to enroll MFA.</p>
+  {% else %}<p class="lead">The policy decision point refused this request.</p>{% endif %}
+  <div class="copy"><span>Decision</span><code>{{ decision_id }}</code></div>
+  <p class="muted">Quote the decision id to the help desk.</p>
+  <a class="button secondary block" href="/">Back to home</a>
 </div>
 {% endblock %}

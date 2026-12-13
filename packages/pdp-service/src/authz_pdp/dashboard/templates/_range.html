@@ -1,6 +1,6 @@
-<div class="ranges" role="group" aria-label="Time range">
-  {% for r in ranges %}
-  <a class="chip" href="?range={{ r.key }}{% if extra %}{{ extra }}{% endif %}" {% if r.key == chosen.key %}aria-current="true"{% endif %}>{{ r.label }}</a>
-  {% endfor %}
+<div class="ranges">
+  <div class="segmented" role="group" aria-label="Time range">
+  {% for r in ranges %}<a class="chip" href="?range={{ r.key }}{% if extra %}{{ extra }}{% endif %}" {% if r.key == chosen.key %}aria-current="true"{% endif %}>{{ r.label }}</a>{% endfor %}
+  </div>
   <span class="muted window">{{ window.start.strftime("%Y-%m-%d %H:%M") }} to {{ window.end.strftime("%Y-%m-%d %H:%M") }}</span>
 </div>

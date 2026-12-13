@@ -11,18 +11,28 @@
     const d = new Date(iso);
     return d.toISOString().slice(5, 16).replace("T", " ");
   };
-  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-  Chart.defaults.color = token("--ink-2");
+  Chart.defaults.font.family = token("--sans");
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = token("--muted");
   Chart.defaults.borderColor = token("--grid");
-  Chart.defaults.plugins.legend.labels.boxWidth = 10;
-  Chart.defaults.plugins.legend.labels.boxHeight = 10;
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.pointStyle = "circle";
+  Chart.defaults.plugins.legend.labels.boxWidth = 7;
+  Chart.defaults.plugins.legend.labels.boxHeight = 7;
+  Chart.defaults.plugins.legend.labels.padding = 16;
+  Chart.defaults.plugins.legend.labels.color = token("--ink-2");
   Chart.defaults.plugins.legend.position = "top";
   Chart.defaults.plugins.legend.align = "start";
+  Object.assign(Chart.defaults.plugins.tooltip, {
+    backgroundColor: token("--surface"), titleColor: token("--ink"), bodyColor: token("--ink-2"),
+    borderColor: token("--line-strong"), borderWidth: 1, cornerRadius: 10, padding: 12, boxPadding: 4,
+    usePointStyle: true, titleFont: { weight: "600" },
+  });
   Chart.defaults.maintainAspectRatio = false;
   Chart.defaults.interaction = { mode: "index", intersect: false };
   const axes = (stacked) => ({
-    x: { stacked, grid: { display: false }, border: { color: token("--axis") }, ticks: { maxRotation: 0, autoSkipPadding: 16 } },
-    y: { stacked, beginAtZero: true, border: { display: false }, grid: { color: token("--grid") } },
+    x: { stacked, grid: { display: false }, border: { color: token("--axis") }, ticks: { maxRotation: 0, autoSkipPadding: 20 } },
+    y: { stacked, beginAtZero: true, border: { display: false }, grid: { color: token("--grid") }, ticks: { padding: 8 } },
   });
   const bar = (name, color) => ({
     label: name.label, data: name.values, backgroundColor: token(color), borderColor: token("--surface"),
@@ -61,7 +71,7 @@
         labels: rows.map((r) => label(r.bucket)),
         datasets: [["p50", "--s1"], ["p95", "--s2"], ["p99", "--s3"]].map(([key, color]) => ({
           label: key, data: rows.map((r) => r[key]), borderColor: token(color), backgroundColor: token(color),
-          borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0,
+          borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, tension: 0.25,
         })),
       },
       options: { scales: axes(false), plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y} ms` } } } },
@@ -75,7 +85,7 @@
       options: {
         indexAxis: "y",
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.parsed.x.toFixed(1)} % of scored decisions` } } },
-        scales: { x: { beginAtZero: true, grid: { color: token("--grid") }, ticks: { callback: (v) => `${v} %` } }, y: { grid: { display: false } } },
+        scales: { x: { beginAtZero: true, border: { display: false }, grid: { color: token("--grid") }, ticks: { callback: (v) => `${v} %` } }, y: { grid: { display: false }, border: { color: token("--axis") } } },
       },
     }),
   };

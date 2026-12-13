@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Expense {{ expense.id }}{% endblock %}
 {% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Expenses</span><span aria-hidden="true">/</span><span>{{ expense.id }}</span></nav>
 <div class="card">
-  <h1>Expense {{ expense.id }}</h1>
-  <table>
-    <tr><th>Owner</th><td>{{ expense.owner_id }}</td></tr>
-    <tr><th>Amount</th><td>{{ expense.amount }} EUR</td></tr>
-    <tr><th>Purpose</th><td>{{ expense.purpose }}</td></tr>
-    <tr><th>Status</th><td>{{ expense.status }}{% if expense.paid_by %} by {{ expense.paid_by }}{% endif %}</td></tr>
-  </table>
-  {% if expense.status == "SUBMITTED" %}<p><a href="/expenses/{{ expense.id }}/pay">Pay this expense</a></p>{% endif %}
+  <div class="doc-head">
+    <h1>Expense {{ expense.id }}</h1>
+    <span class="badge {{ 'warn' if expense.status == 'SUBMITTED' else 'good' if expense.status == 'PAID' else 'plain' }}">{{ expense.status }}{% if expense.paid_by %} by {{ expense.paid_by }}{% endif %}</span>
+  </div>
+  <dl class="facts">
+    <dt>Owner</dt><dd>{{ expense.owner_id }}</dd>
+    <dt>Amount</dt><dd class="amount">{{ expense.amount }} EUR</dd>
+    <dt>Purpose</dt><dd>{{ expense.purpose }}</dd>
+  </dl>
+  {% if expense.status == "SUBMITTED" %}<a class="button" href="/expenses/{{ expense.id }}/pay">Pay this expense</a>{% endif %}
 </div>
 {% endblock %}

@@ -1,3 +1,3 @@
 {% extends "base.html" %}
 {% block title %}Not found{% endblock %}
-{% block body %}<section class="card"><h1>No audit record</h1><p>No decision <span class="mono">{{ decision_id }}</span> in the audit (it may be older than the retention).</p></section>{% endblock %}
+{% block body %}<section class="card state"><div class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div><h1>No audit record</h1><p>No decision <span class="mono">{{ decision_id }}</span> in the audit (it may be older than the retention).</p><a class="button" href="/dashboard/decisions">Back to decisions</a></section>{% endblock %}

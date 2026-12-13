@@ -1,19 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Ops console{% endblock %}
+{% block head %}<script src="/static/ops.js" defer></script>{% endblock %}
 {% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Operations</span></nav>
 <div class="card">
-  <h1>Ops console: {{ console.service }}</h1>
-  <p>Restarts: {{ console.restarts }}</p>
-  <p><a href="/ops/console/restart">Restart service</a> | <a href="/ops/break-glass">Declare break-glass</a></p>
-  <h2>Live feed</h2>
-  <pre id="feed"></pre>
+  <div class="doc-head">
+    <div><h1>Ops console</h1><p class="muted">Service {{ console.service }}</p></div>
+    <div class="row">
+      <a class="button small" href="/ops/console/restart">Restart service</a>
+      <a class="button ghost small" href="/ops/break-glass">Declare break-glass</a>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><span>Service</span><strong>{{ console.service }}</strong></div>
+    <div class="stat"><span>Restarts</span><strong>{{ console.restarts }}</strong></div>
+  </div>
+  <div class="terminal-bar"><span class="live" aria-hidden="true"></span><h2>Live feed</h2></div>
+  <pre id="feed" class="terminal" aria-live="polite"></pre>
 </div>
-<script>
-  const feed = document.getElementById("feed");
-  const ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/ops/console/feed");
-  ws.onmessage = (e) => { feed.textContent += e.data + "
-"; };
-  ws.onclose = (e) => { feed.textContent += "closed (" + e.code + ")
-"; };
-</script>
 {% endblock %}

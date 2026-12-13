@@ -101,7 +101,7 @@ def create_app(
     if settings.lab_mode:
         app.include_router(lab.build(pep))
     app.mount("/static", StaticFiles(directory=str(files("authz_demo").joinpath("static"))), name="static")
-    pep.public_mount("/static", "stylesheet only; nothing protected is ever placed there")
+    pep.public_mount("/static", "stylesheet and the ops feed script; nothing protected is ever placed there")
     app.add_exception_handler(FormError, _form_error)
     pep.install(app)
     app.add_middleware(OriginGuard, public_origin=settings.public_origin)  # added last: outermost

@@ -1,33 +1,43 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% macro row(href, kind, title, sub, badge=None, amount=None) -%}
+<li><a href="{{ href }}"><span class="icon">{{ icon(kind) }}</span><span class="title">{{ title }}<small>{{ sub }}</small></span>
+  {%- if amount %}<span class="amount">{{ amount }}</span>{% elif badge %}<span class="badge {{ badge|lower }}">{{ badge }}</span>{% else %}<span></span>{% endif %}
+  <span class="chev">{{ icon("chev", 14) }}</span></a></li>
+{%- endmacro %}
 {% block content %}
-<div class="card">
-  <h1>Welcome, {{ users[session.user_id].display_name if session.user_id in users else session.user_id }}</h1>
-  <p class="muted">Session {{ session.handle }}, authenticated with {{ session.acr }}. Every link below is decided by the PDP when you open it.</p>
+<div class="card hero">
+  <div>
+    <h1>Welcome, {{ users[session.user_id].display_name if session.user_id in users else session.user_id }}</h1>
+    <p class="muted">Every link below is decided by the PDP when you open it.</p>
+    <div class="meta"><span class="badge plain">Session {{ session.handle }}</span><span class="badge {{ 'good' if session.acr != 'pwd' else 'plain' }}">Authenticated with {{ session.acr }}</span></div>
+  </div>
   <form method="post" action="/mfa">
     <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-    <button type="submit">Verify with MFA now</button>
+    <button type="submit" class="secondary">{{ icon("shield", 16) }}Verify with MFA now</button>
   </form>
 </div>
-<div class="card">
-  <h2>Documents</h2>
-  <ul>
-    <li><a href="/documents/doc-handbook">Employee handbook</a> (company, LOW)</li>
-    <li><a href="/documents/fin-042">Q3 budget review</a> (finance, MEDIUM)</li>
-    <li><a href="/documents/fin-900">Acquisition plan</a> (finance, HIGH)</li>
-    <li><a href="/documents/doc-legal-7">Supplier dispute file</a> (finance, MEDIUM, legal hold)</li>
-    <li><a href="/documents/sales-210">Sales pipeline</a> (sales, MEDIUM)</li>
-    <li><a href="/documents/hr-policy-12">Remote work policy</a> (HR, MEDIUM)</li>
-  </ul>
-  <h2>Expenses</h2>
-  <ul>
-    <li><a href="/expenses/exp-1001">exp-1001</a> alice, 300.00 EUR</li>
-    <li><a href="/expenses/exp-1002">exp-1002</a> alice, 7200.00 EUR</li>
-    <li><a href="/expenses/exp-1003">exp-1003</a> bob, 450.00 EUR</li>
-  </ul>
-  <h2>HR and operations</h2>
-  <ul>
-    <li><a href="/hr/payroll/payroll-2026-11">Payroll export 2026-11</a> (HIGH)</li>
-    <li><a href="/ops/console">Ops console</a> (HIGH)</li>
-  </ul>
-</div>
+
+<div class="section-title"><h2>Documents</h2></div>
+<ul class="list">
+  {{ row("/documents/doc-handbook", "doc", "Employee handbook", "Company", "LOW") }}
+  {{ row("/documents/fin-042", "doc", "Q3 budget review", "Finance", "MEDIUM") }}
+  {{ row("/documents/fin-900", "doc", "Acquisition plan", "Finance", "HIGH") }}
+  {{ row("/documents/doc-legal-7", "doc", "Supplier dispute file", "Finance, legal hold", "MEDIUM") }}
+  {{ row("/documents/sales-210", "doc", "Sales pipeline", "Sales", "MEDIUM") }}
+  {{ row("/documents/hr-policy-12", "doc", "Remote work policy", "HR", "MEDIUM") }}
+</ul>
+
+<div class="section-title"><h2>Expenses</h2></div>
+<ul class="list">
+  {{ row("/expenses/exp-1001", "receipt", "exp-1001", "alice", amount="300.00 EUR") }}
+  {{ row("/expenses/exp-1002", "receipt", "exp-1002", "alice", amount="7200.00 EUR") }}
+  {{ row("/expenses/exp-1003", "receipt", "exp-1003", "bob", amount="450.00 EUR") }}
+</ul>
+
+<div class="section-title"><h2>HR and operations</h2></div>
+<ul class="list">
+  {{ row("/hr/payroll/payroll-2026-11", "users", "Payroll export 2026-11", "HR", "HIGH") }}
+  {{ row("/ops/console", "server", "Ops console", "Operations", "HIGH") }}
+</ul>
 {% endblock %}

@@ -1,8 +1,12 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Request refused{% endblock %}
+{% block body_class %}centered{% endblock %}
 {% block content %}
 <div class="card">
+  <div class="state-icon bad">{{ icon("alert", 22) }}</div>
   <h1>Request refused</h1>
-  <p>{{ message }}</p>
+  <p class="lead">{{ message }}</p>
+  <a class="button secondary block" href="/">Back to home</a>
 </div>
 {% endblock %}

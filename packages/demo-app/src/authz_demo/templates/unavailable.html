@@ -1,8 +1,12 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Try again shortly{% endblock %}
+{% block body_class %}centered{% endblock %}
 {% block content %}
 <div class="card">
+  <div class="state-icon warn">{{ icon("clock", 22) }}</div>
   <h1>Authorization is unavailable</h1>
-  <p>Access cannot be checked right now, so nothing is shown. Try again in a few seconds.</p>
+  <p class="lead">Access cannot be checked right now, so nothing is shown. Try again in a few seconds.</p>
+  <a class="button secondary block" href="">Try again</a>
 </div>
 {% endblock %}

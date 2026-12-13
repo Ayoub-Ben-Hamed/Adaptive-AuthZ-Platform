@@ -57,8 +57,11 @@
   }
 
   function draw(t) {
-    document.getElementById("result").hidden = false;
-    document.getElementById("r-decision").textContent = t.decision;
+    const result = document.getElementById("result");
+    result.hidden = false;
+    const decision = document.getElementById("r-decision");
+    decision.textContent = t.decision;
+    decision.dataset.decision = t.decision;
     document.getElementById("r-reasons").textContent = (t.preempted ? "preempted: " : "") + t.reasons.join(", ");
     document.getElementById("r-step").textContent = t.preempted
       ? "not reached: the session check denies first (the policies alone say " + t.policy_result + ")"
@@ -83,6 +86,7 @@
     fill("r-tiers", t.tiers, [[(x) => x.tier], [(x) => x.algorithm], [(x) => x.outcome || "not reached"], [(x) => (x.final ? "yes" : "")]]);
     fill("r-rules", t.risk.rules || [], [[(r) => r.rule + ": " + r.reason], [(r) => r.points]]);
     fill("r-attributes", t.attributes, [[(a) => a.path, "mono"], [(a) => (Array.isArray(a.value) ? a.value.join(", ") : a.value), "mono"], [(a) => a.source]]);
+    result.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   const tryForm = document.getElementById("try");
