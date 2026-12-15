@@ -204,6 +204,7 @@ async def step_up_success(conn: AsyncConnection, f: Filters) -> list[dict[str, A
                    FILTER (WHERE allowed_at IS NOT NULL) AS median_seconds
         FROM outcome
         GROUP BY GROUPING SETS ((), (resource_type))
+        HAVING count(*) > 0
         ORDER BY resource_type NULLS FIRST
     """  # noqa: S608
     return await _rows(conn, sql, params | {"gap": STEP_UP_WINDOW})

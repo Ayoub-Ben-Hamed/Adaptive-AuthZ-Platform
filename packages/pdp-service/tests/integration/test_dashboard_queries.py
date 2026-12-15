@@ -71,6 +71,13 @@ async def test_s_6_16_query_matches_the_hand_computed_answer(conn: AsyncConnecti
     assert await CASES[name](conn) == expected(name)
 
 
+async def test_step_up_success_is_empty_when_the_window_has_no_step_up(conn: AsyncConnection) -> None:
+    # The grand-total grouping set produced one row over no input and divided by its count of 0;
+    # the overview answered 500 whenever the last 24 hours held no STEP_UP decision.
+    quiet = q.Filters(WINDOW.start - timedelta(days=30), WINDOW.end - timedelta(days=30))
+    assert await q.step_up_success(conn, quiet) == []
+
+
 async def test_break_glass_lists_the_grant_with_its_ticket(conn: AsyncConnection) -> None:
     rows = await q.break_glass(conn, WINDOW)
     for row in rows:
