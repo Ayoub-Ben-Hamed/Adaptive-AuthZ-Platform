@@ -224,6 +224,8 @@ input.code::placeholder { letter-spacing: 0.55em; opacity: 0.35; }
 .icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
 .icon-btn:hover { background: var(--hover); color: var(--ink); }
 .icon-btn.done { color: var(--good-ink); }
+.icon-btn { position: relative; }
+.icon-btn.done::after { content: "Copied"; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; font: 600 11.5px/1.4 var(--sans); white-space: nowrap; color: var(--paper); background: var(--ink); pointer-events: none; }
 .chip { height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); font-size: 13px; font-weight: 550; color: var(--ink-2); cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
 .chip:hover { border-color: var(--accent); color: var(--accent); }
 

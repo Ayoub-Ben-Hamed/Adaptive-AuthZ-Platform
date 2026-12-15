@@ -15,7 +15,7 @@
   {% if too_many_codes %}<p class="error" role="alert">Too many codes for this request. Open the page again later.</p>{% endif %}
   <form method="post" action="/step-up/{{ pending.id }}" class="stack">
     <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-    <label class="field"><span>Code</span><input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" required autofocus data-digits></label>
+    <label class="field"><span>Code</span><input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" pattern="[0-9]{6}" placeholder="000000" required autofocus data-digits></label>
     <button type="submit" class="btn btn-primary block lg">Verify</button>
   </form>
   <form method="post" action="/step-up/{{ pending.id }}/resend" class="resend">
