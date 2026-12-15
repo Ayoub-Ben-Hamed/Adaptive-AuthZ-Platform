@@ -119,12 +119,15 @@ footer {
   width: 100%; max-width: 1280px; margin: 0 auto; padding: 20px 28px 36px; font-size: 12px;
   display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line);
 }
+footer code { background: none; border: 0; padding: 0; color: var(--ink-2); }
 footer::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--good); flex: none; }
-.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+/* Grid, not flex: a paragraph with a max-width would otherwise fit beside the title */
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px 24px; margin-bottom: 28px; }
+.head > .ranges { grid-column: 2; }
 .head .titles { display: grid; gap: 6px; min-width: 0; }
 .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-.head .lead { flex-basis: 100%; font-size: 15px; margin: 0; max-width: 78ch; color: var(--ink-2); }
-.head p { flex-basis: 100%; margin: 0; max-width: 90ch; }
+.head .lead { font-size: 15px; max-width: 78ch; color: var(--ink-2); }
+.head > p { grid-column: 1 / -1; margin: 0; max-width: 90ch; }
 .head h1 .muted { font-weight: 450; }
 
 /* Segmented range control */
@@ -254,7 +257,7 @@ button:hover, .button:hover { opacity: 0.88; text-decoration: none; }
 button:active { transform: translateY(1px); }
 button:disabled { opacity: 0.45; cursor: progress; }
 td button { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
-.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.actions { display: flex; gap: 6px; }
 button[data-action="compare"], button[data-action="reject"] { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
 button[data-action="reject"] { color: var(--critical-ink); }
 button[data-action="approve"], button[data-action="activate"] { background: var(--accent); color: var(--accent-ink); }
@@ -287,6 +290,8 @@ pre + pre { margin-top: 10px; }
   nav { order: 3; flex-basis: 100%; margin: 0 -4px; }
   .who .name { display: none; }
   .who { margin-left: auto; }
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .head > .ranges { grid-column: 1; }
   .brand .product { display: none; }
   main { padding: 24px 16px 16px; }
   footer { padding: 16px 16px 28px; }
@@ -305,6 +310,8 @@ pre + pre { margin-top: 10px; }
 
 /* Simulator specifics */
 .try-run { margin-top: 18px; }
+#result { margin-top: 16px; }
+#r-policies td.mono, #r-attributes td.mono:first-child { white-space: nowrap; }
 .tile .sub.step { font-size: 14px; line-height: 1.5; color: var(--ink); margin-top: 8px; }
 .tile .value[data-decision="ALLOW"] { color: var(--good-ink); }
 .tile .value[data-decision="STEP_UP"] { color: var(--warning-ink); }

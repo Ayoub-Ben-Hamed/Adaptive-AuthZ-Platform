@@ -71,7 +71,7 @@
         labels: rows.map((r) => label(r.bucket)),
         datasets: [["p50", "--s1"], ["p95", "--s2"], ["p99", "--s3"]].map(([key, color]) => ({
           label: key, data: rows.map((r) => r[key]), borderColor: token(color), backgroundColor: token(color),
-          borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, tension: 0.25,
+          borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2, tension: 0,
         })),
       },
       options: { scales: axes(false), plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y} ms` } } } },
