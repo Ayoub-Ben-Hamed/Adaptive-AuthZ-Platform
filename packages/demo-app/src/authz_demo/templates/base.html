@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>{% block title %}Acme portal{% endblock %} | Acme</title>
+  <title>{% block title %}Home{% endblock %} | Veritas</title>
   <link rel="stylesheet" href="/static/site.css">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <header class="top">
-  <a class="brand" href="/">{% include "_mark.html" %}Acme <span class="product">Portal</span></a>
+  <a class="brand" href="/">{% include "_mark.html" %}Veritas <span class="product">Portal</span></a>
   <nav aria-label="Main">
     {% if session %}<a href="/">Home</a>{% endif %}
     {% if lab %}<a href="/lab">Lab</a>{% endif %}

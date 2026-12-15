@@ -1,4 +1,4 @@
-/* Acme portal: the demo app the PEP protects. Same token scheme as the PDP console (light, then dark for the
+/* Veritas portal: the demo app the PEP protects. Same token scheme as the PDP console (light, then dark for the
    system preference and for an explicit data-theme), its own accent. No web fonts and no inline styles. */
 :root {
   color-scheme: light;

@@ -83,7 +83,7 @@ def create_app(
             await events.aclose()
             await pdp.aclose()
 
-    app = FastAPI(title="Acme portal", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(title="Veritas portal", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.demo = Demo(
         settings=settings,
         clock=clock,

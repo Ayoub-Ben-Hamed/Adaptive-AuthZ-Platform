@@ -1,4 +1,4 @@
-# Demo app (Acme portal) by hand, VS Code REST Client syntax. The client keeps cookies between requests.
+# Demo app (Veritas portal) by hand, VS Code REST Client syntax. The client keeps cookies between requests.
 # Run the PDP on 8090 and the demo app on 8081 (see CLAUDE.md), with AUTHZ_DEMO_LAB_MODE=true.
 # Set @password to AUTHZ_DEMO_PASSWORD from .env. The browser is the better way to play the step-up
 # (pages, the simulated phone at /lab/phone); these requests show the HTTP behind each step.

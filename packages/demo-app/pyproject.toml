@@ -1,7 +1,7 @@
 [project]
 name = "authz-demo"
 version = "0.1.0"
-description = "Acme portal: a demo web app whose routes are enforced by the PDP through authz_pep."
+description = "Veritas portal: a demo web app whose routes are enforced by the PDP through authz_pep."
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "authz-pep",
