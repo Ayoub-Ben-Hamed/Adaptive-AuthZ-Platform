@@ -1,28 +1,35 @@
 {% extends "base.html" %}
+{% from "_ui.html" import empty %}
 {% block title %}Audit health{% endblock %}
 {% block body %}
-<div class="head"><div class="titles"><span class="eyebrow">Integrity</span><h1>Audit health</h1></div>
-<p class="lead">Each PDP process writes one hash chain numbered 1, 2, 3. A gap is a lost record; a writer without a clean stop may have lost what it still held in memory. <code>authz-pdp audit verify</code> also rebuilds every hash.</p></div>
-<section class="tiles">
-  <div class="tile"><div class="label">Default partition rows</div>
-    <div class="value status {{ 'good' if report.default_partition_rows == 0 else 'critical' }}"><span class="dot" aria-hidden="true"></span>{{ report.default_partition_rows }}</div>
-    <div class="sub">rows for a month without its partition</div></div>
-  <div class="tile"><div class="label">This writer: queued</div><div class="value">{{ writer.pending }}</div><div class="sub">{{ (writer.fill() * 100)|round(1) }} % of the queue</div></div>
-  <div class="tile"><div class="label">This writer: lost</div>
-    <div class="value status {{ 'good' if writer.stats.lost == 0 else 'critical' }}"><span class="dot" aria-hidden="true"></span>{{ writer.stats.lost }}</div>
-    <div class="sub">{{ writer.stats.failed_batches }} failed batches, {{ writer.stats.sync_fallbacks }} waited because the queue was full</div></div>
+<header class="page-head">
+  <div class="titles"><h1>Audit health</h1>
+  <p class="sub">Each PDP process writes one hash chain numbered 1, 2, 3. A gap is a lost record; a writer without a clean stop may have lost what it still held in memory. <code>authz-pdp audit verify</code> also rebuilds every hash.</p></div>
+</header>
+<section class="band" aria-label="Integrity figures">
+  <dl class="stats stats-3">
+    <div><dt>Default partition rows</dt><dd><span class="state state-{{ 'good' if report.default_partition_rows == 0 else 'critical' }}"><span class="g" aria-hidden="true"></span>{{ report.default_partition_rows }}</span></dd><p>rows for a month without its partition</p></div>
+    <div><dt>This writer: queued</dt><dd>{{ writer.pending }}</dd><p>{{ (writer.fill() * 100)|round(1) }} % of the queue</p></div>
+    <div><dt>This writer: lost</dt><dd><span class="state state-{{ 'good' if writer.stats.lost == 0 else 'critical' }}"><span class="g" aria-hidden="true"></span>{{ writer.stats.lost }}</span></dd><p>{{ writer.stats.failed_batches }} failed batches, {{ writer.stats.sync_fallbacks }} waited on a full queue</p></div>
+  </dl>
 </section>
-<section class="card">
-  <h2>Writers</h2>
-  <div class="scroll"><table class="num"><thead><tr><th>Writer</th><th>Started</th><th>Stopped</th><th>Rows</th><th>Sequence</th><th>Gaps</th><th>State</th></tr></thead><tbody>
+<section class="panel">
+  <header class="panel-head"><h2>Writers</h2><p class="panel-sub">the strip is each writer's sequence; red marks are gaps</p></header>
+  <div class="table-wrap"><table class="num"><thead><tr><th>Writer</th><th>Started</th><th>Stopped</th><th>Rows</th><th class="chain-col">Sequence</th><th>Gaps</th><th>State</th></tr></thead><tbody>
   {% for w in report.writers %}
-  <tr><td class="mono">{{ w.writer_id }}</td><td class="nowrap">{{ (w.started_at|when) or "unknown" }}</td><td class="nowrap">{{ (w.stopped_at|when) or ("running" if w.writer_id == writer.writer_id|string else "no clean stop") }}</td>
-    <td>{{ w.rows }}</td><td>{{ w.first_seq }}..{{ w.last_seq }}{% if w.anchored_seq %} <span class="muted">(anchored {{ w.anchored_seq }})</span>{% endif %}</td>
-    <td>{% for g in w.gaps %}{{ g[0] }}..{{ g[1] }} {% else %}<span class="muted">none</span>{% endfor %}</td>
-    <td>{% if w.gaps %}<span class="status critical"><span class="dot" aria-hidden="true"></span>records missing</span>
-        {% elif w.stopped_at is none and w.writer_id != writer.writer_id|string %}<span class="status warning"><span class="dot" aria-hidden="true"></span>tail unknown</span>
-        {% else %}<span class="status good"><span class="dot" aria-hidden="true"></span>intact</span>{% endif %}</td></tr>
-  {% else %}<tr><td colspan="7" class="empty">No audit record yet.</td></tr>{% endfor %}
+  {% set span = (w.last_seq or 0) - (w.first_seq or 0) %}
+  <tr><td class="mono">{{ w.writer_id|string|truncate(13, true, "") }}{% if w.writer_id == writer.writer_id|string %} <span class="tag">this process</span>{% endif %}</td>
+    <td class="nowrap">{{ (w.started_at|when) or "unknown" }}</td>
+    <td class="nowrap">{{ (w.stopped_at|when) or ("running" if w.writer_id == writer.writer_id|string else "no clean stop") }}</td>
+    <td>{{ w.rows }}</td>
+    <td class="chain-col"><span class="seq">{{ w.first_seq }}..{{ w.last_seq }}{% if w.anchored_seq %} <span class="dim">anchored {{ w.anchored_seq }}</span>{% endif %}</span>
+      <svg class="chain-strip" width="100%" height="8" aria-hidden="true" focusable="false"><rect class="track" width="100%" height="8" rx="2"/>
+      {% for g in w.gaps %}{% set x = ((g[0] - w.first_seq) / span * 100) if span > 0 else 0 %}{% set gw = [((g[1] - g[0] + 1) / span * 100) if span > 0 else 100, 1.2]|max %}<rect class="gap" x="{{ x|round(2) }}%" width="{{ gw|round(2) }}%" height="8"/>{% endfor %}</svg></td>
+    <td>{% for g in w.gaps %}<span class="mono">{{ g[0] }}..{{ g[1] }}</span> {% else %}<span class="dim">none</span>{% endfor %}</td>
+    <td>{% if w.gaps %}<span class="state state-critical"><span class="g" aria-hidden="true"></span>records missing</span>
+        {% elif w.stopped_at is none and w.writer_id != writer.writer_id|string %}<span class="state state-warning"><span class="g" aria-hidden="true"></span>tail unknown</span>
+        {% else %}<span class="state state-good"><span class="g" aria-hidden="true"></span>intact</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7">{{ empty("No audit record yet.") }}</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
 {% endblock %}

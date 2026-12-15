@@ -1,96 +1,124 @@
 {% extends "base.html" %}
+{% from "_ui.html" import verdict, bar, empty, icon %}
 {% block title %}Overview{% endblock %}
 {% block body %}
-<div class="head">
+{% set allow = charts.decisions|sum(attribute="allow") %}
+{% set step = charts.decisions|sum(attribute="step_up") %}
+{% set deny = charts.decisions|sum(attribute="deny") %}
+{% set total = allow + step + deny %}
+<header class="page-head">
   <div class="titles">
-    <span class="eyebrow">Audit overview</span>
-    <h1>Decisions{% if pep_id %} <span class="muted">from {{ pep_id }}</span>{% endif %}</h1>
+    <h1>Overview{% if pep_id %} <span class="dim">from {{ pep_id }}</span>{% endif %}</h1>
+    <p class="sub">Every decision the PDP recorded in the window, bucketed per {{ chosen.bucket|bucket }}.</p>
   </div>
   {% set extra = "&pep_id=" ~ pep_id if pep_id else "" %}
   {% include "_range.html" %}
-</div>
+</header>
 
-<section class="tiles" aria-label="Key figures">
-  <div class="tile"><div class="label">Decisions</div><div class="value">{{ "{:,}".format(kpis.total) }}</div></div>
-  <div class="tile"><div class="label">Deny rate</div><div class="value">{{ kpis.deny_rate|pct }}</div></div>
-  <div class="tile"><div class="label">Step-up success</div><div class="value">{{ kpis.step_up_rate|pct }}</div>
-    <div class="sub">{{ kpis.step_up_episodes }} episodes</div></div>
-  <div class="tile"><div class="label">Worst p95 latency</div><div class="value">{{ kpis.worst_p95|ms }}</div>
-    <div class="sub">evaluated decisions, per {{ chosen.bucket|bucket }}</div></div>
-  <div class="tile"><div class="label">Cache hit ratio</div><div class="value">{{ kpis.cache_ratio|pct }}</div></div>
-  <div class="tile"><div class="label">Audit chain</div>
-    <div class="value status {{ chain[0] }}"><span class="dot" aria-hidden="true"></span>{{ chain[1] }}</div>
-    <div class="sub"><a href="/dashboard/health">View details</a></div></div>
+<section class="band" aria-label="Key figures">
+  <div class="band-main">
+    <div class="band-total">
+      <span class="label">Decisions</span>
+      <span class="hero-num">{{ "{:,}".format(kpis.total) }}</span>
+    </div>
+    <div class="band-split">
+      {% if total %}
+      <svg class="split" width="100%" height="10" role="img" aria-label="Share of ALLOW, STEP_UP and DENY">
+        {% set a = allow / total * 100 %}{% set s = step / total * 100 %}
+        <rect class="f-allow" x="0" width="{{ a|round(3) }}%" height="10"/>
+        <rect class="f-step" x="{{ a|round(3) }}%" width="{{ s|round(3) }}%" height="10"/>
+        <rect class="f-deny" x="{{ (a + s)|round(3) }}%" width="{{ (100 - a - s)|round(3) }}%" height="10"/>
+      </svg>
+      {% else %}<svg class="split" width="100%" height="10" aria-hidden="true"><rect class="f-none" width="100%" height="10"/></svg>{% endif %}
+      <ul class="legend">
+        {% for name, n in (("ALLOW", allow), ("STEP_UP", step), ("DENY", deny)) %}
+        <li>{{ verdict(name) }}<strong>{{ "{:,}".format(n) }}</strong><span class="dim">{{ ((n / total * 100)|round(1) ~ " %") if total else "n/a" }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <dl class="stats">
+    <div><dt>Deny rate</dt><dd>{{ kpis.deny_rate|pct }}</dd></div>
+    <div><dt>Step-up success</dt><dd>{{ kpis.step_up_rate|pct }}</dd><p>{{ kpis.step_up_episodes }} episode{{ "" if kpis.step_up_episodes == 1 else "s" }}</p></div>
+    <div><dt>Worst p95 latency</dt><dd>{{ kpis.worst_p95|ms }}</dd><p>evaluated, per {{ chosen.bucket|bucket }}</p></div>
+    <div><dt>Cache hit ratio</dt><dd>{{ kpis.cache_ratio|pct }}</dd></div>
+    <div><dt>Audit chain</dt><dd><span class="state state-{{ chain[0] }}"><span class="g" aria-hidden="true"></span>{{ chain[1] }}</span></dd><p><a href="/dashboard/health">Inspect writers</a></p></div>
+  </dl>
 </section>
 
 <section class="grid">
-  <figure class="card wide">
-    <figcaption>Decisions by outcome, per {{ chosen.bucket|bucket }}</figcaption>
+  <figure class="panel span-2">
+    <figcaption class="panel-head"><h2>Decisions by outcome</h2><p class="panel-sub">per {{ chosen.bucket|bucket }}</p></figcaption>
     <div class="plot"><canvas data-chart="decisions" role="img" aria-label="Stacked bars of ALLOW, STEP_UP and DENY per bucket"></canvas></div>
-    <details><summary>Show as table</summary>
-      <div class="scroll"><table class="num"><thead><tr><th>Bucket</th><th>ALLOW</th><th>STEP_UP</th><th>DENY</th></tr></thead><tbody>
+    <details class="as-table"><summary>Show as table</summary>
+      <div class="table-wrap"><table class="num"><thead><tr><th>Bucket</th><th>ALLOW</th><th>STEP_UP</th><th>DENY</th></tr></thead><tbody>
       {% for r in charts.decisions %}<tr><td>{{ r.bucket|when }}</td><td>{{ r.allow }}</td><td>{{ r.step_up }}</td><td>{{ r.deny }}</td></tr>{% endfor %}
       </tbody></table></div></details>
   </figure>
-  <figure class="card">
-    <figcaption>Risk level of each decision</figcaption>
+  <figure class="panel">
+    <figcaption class="panel-head"><h2>Risk level</h2><p class="panel-sub">of each decision</p></figcaption>
     <div class="plot"><canvas data-chart="risk_levels" role="img" aria-label="Stacked bars of risk levels per bucket"></canvas></div>
   </figure>
-  <figure class="card">
-    <figcaption>Latency of evaluated decisions (ms)</figcaption>
+  <figure class="panel">
+    <figcaption class="panel-head"><h2>Latency</h2><p class="panel-sub">evaluated decisions, ms</p></figcaption>
     <div class="plot"><canvas data-chart="latency" role="img" aria-label="p50, p95 and p99 latency per bucket"></canvas></div>
   </figure>
-  <figure class="card">
-    <figcaption>Most triggered risk rules (share of scored decisions)</figcaption>
+
+  <figure class="panel">
+    <figcaption class="panel-head"><h2>Risk rules that fired</h2><p class="panel-sub">share of scored decisions</p></figcaption>
     <div class="plot short"><canvas data-chart="rules" role="img" aria-label="Horizontal bars, one per risk rule"></canvas></div>
   </figure>
-  <section class="card">
-    <h2>Step-up success</h2>
-    <div class="scroll"><table class="num"><thead><tr><th>Resource type</th><th>Episodes</th><th>Succeeded</th><th>Rate</th><th>Median time</th></tr></thead><tbody>
-    {% for r in step_up %}<tr><td>{{ r.resource_type or "All" }}</td><td>{{ r.episodes }}</td><td>{{ r.succeeded }}</td><td>{{ r.success_rate|pct }}</td><td>{{ r.median_seconds|seconds }}</td></tr>
-    {% else %}<tr><td colspan="5" class="empty">No step-up in this window.</td></tr>{% endfor %}
+  <section class="panel">
+    <header class="panel-head"><h2>Step-up success</h2><p class="panel-sub">challenges answered in time</p></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>Resource type</th><th>Episodes</th><th>Succeeded</th><th class="rate">Rate</th><th>Median</th></tr></thead><tbody>
+    {% for r in step_up %}<tr><td>{{ r.resource_type or "All" }}</td><td>{{ r.episodes }}</td><td>{{ r.succeeded }}</td><td class="rate"><span>{{ r.success_rate|pct }}</span>{{ bar(r.success_rate, "allow") }}</td><td>{{ r.median_seconds|seconds }}</td></tr>
+    {% else %}<tr><td colspan="5">{{ empty("No step-up in this window.") }}</td></tr>{% endfor %}
     </tbody></table></div>
   </section>
-  <section class="card">
-    <h2>Deny rate per policy</h2>
-    <div class="scroll"><table class="num"><thead><tr><th>Policy</th><th>Applied</th><th>Denied</th><th>By its own result</th><th>Rate</th></tr></thead><tbody>
-    {% for r in policies %}<tr><td><a class="mono" href="/dashboard/decisions?range={{ chosen.key }}&policy={{ r.policy|urlencode }}">{{ r.policy }}</a></td><td>{{ r.applied }}</td><td>{{ r.denied }}</td><td>{{ r.denied_by_it }}</td><td>{{ r.deny_rate|pct }}</td></tr>
-    {% else %}<tr><td colspan="5" class="empty">No evaluated decision.</td></tr>{% endfor %}
+
+  <section class="panel span-2">
+    <header class="panel-head"><h2>Deny rate per policy</h2><p class="panel-sub">select a policy to list its decisions</p></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>Policy</th><th>Applied</th><th>Denied</th><th>By its own result</th><th class="rate">Deny rate</th></tr></thead><tbody>
+    {% for r in policies %}<tr class="linked"><td><a class="mono" href="/dashboard/decisions?range={{ chosen.key }}&policy={{ r.policy|urlencode }}">{{ r.policy }}</a></td><td>{{ r.applied }}</td><td>{{ r.denied }}</td><td>{{ r.denied_by_it }}</td><td class="rate"><span>{{ r.deny_rate|pct }}</span>{{ bar(r.deny_rate, "deny") }}</td></tr>
+    {% else %}<tr><td colspan="5">{{ empty("No evaluated decision.") }}</td></tr>{% endfor %}
     </tbody></table></div>
   </section>
-  <section class="card">
-    <h2>Most denied users</h2>
-    <div class="scroll"><table class="num"><thead><tr><th>User</th><th>Denials</th><th>Of</th><th>Share</th></tr></thead><tbody>
-    {% for r in users %}<tr><td><a href="/dashboard/decisions?range={{ chosen.key }}&subject_id={{ r.subject_id }}">{{ r.subject_id }}</a></td><td>{{ r.denies }}</td><td>{{ r.decisions }}</td><td>{{ r.deny_share|pct }}</td></tr>
-    {% else %}<tr><td colspan="4" class="empty">No denial.</td></tr>{% endfor %}
+
+  <section class="panel">
+    <header class="panel-head"><h2>Most denied users</h2></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>User</th><th>Denials</th><th>Of</th><th class="rate">Share</th></tr></thead><tbody>
+    {% for r in users %}<tr class="linked"><td><a href="/dashboard/decisions?range={{ chosen.key }}&subject_id={{ r.subject_id }}">{{ r.subject_id }}</a></td><td>{{ r.denies }}</td><td>{{ r.decisions }}</td><td class="rate"><span>{{ r.deny_share|pct }}</span>{{ bar(r.deny_share, "deny") }}</td></tr>
+    {% else %}<tr><td colspan="4">{{ empty("No denial.") }}</td></tr>{% endfor %}
     </tbody></table></div>
   </section>
-  <section class="card">
-    <h2>Most denied resources</h2>
-    <div class="scroll"><table class="num"><thead><tr><th>Resource</th><th>Denials</th><th>Of</th><th>Share</th></tr></thead><tbody>
-    {% for r in resources %}<tr><td><span class="muted">{{ r.resource_type }}</span> <strong>{{ r.resource_id }}</strong></td><td>{{ r.denies }}</td><td>{{ r.decisions }}</td><td>{{ r.deny_share|pct }}</td></tr>
-    {% else %}<tr><td colspan="4" class="empty">No denial.</td></tr>{% endfor %}
+  <section class="panel">
+    <header class="panel-head"><h2>Most denied resources</h2></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>Resource</th><th>Denials</th><th>Of</th><th class="rate">Share</th></tr></thead><tbody>
+    {% for r in resources %}<tr><td><span class="kind">{{ r.resource_type }}</span> {{ r.resource_id }}</td><td>{{ r.denies }}</td><td>{{ r.decisions }}</td><td class="rate"><span>{{ r.deny_share|pct }}</span>{{ bar(r.deny_share, "deny") }}</td></tr>
+    {% else %}<tr><td colspan="4">{{ empty("No denial.") }}</td></tr>{% endfor %}
     </tbody></table></div>
   </section>
-  <section class="card">
-    <h2>Average risk per resource <span class="muted">at least {{ min_risk_sample }} decisions</span></h2>
-    <div class="scroll"><table class="num"><thead><tr><th>Resource</th><th>Mean</th><th>Max</th><th>Decisions</th><th>Unscored</th></tr></thead><tbody>
-    {% for r in risk %}<tr><td><span class="muted">{{ r.resource_type }}</span> <strong>{{ r.resource_id }}</strong></td><td>{{ r.avg_score if r.avg_score is not none else "n/a" }}</td><td>{{ r.max_score if r.max_score is not none else "n/a" }}</td><td>{{ r.scored + r.unscored }}</td><td>{{ r.unscored }}</td></tr>
-    {% else %}<tr><td colspan="5" class="empty">No resource with enough decisions.</td></tr>{% endfor %}
+
+  <section class="panel">
+    <header class="panel-head"><h2>Average risk per resource</h2><p class="panel-sub">at least {{ min_risk_sample }} decisions; score 0 to 100</p></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>Resource</th><th class="rate">Mean</th><th>Max</th><th>Decisions</th><th>Unscored</th></tr></thead><tbody>
+    {% for r in risk %}<tr><td><span class="kind">{{ r.resource_type }}</span> {{ r.resource_id }}</td><td class="rate"><span>{{ r.avg_score if r.avg_score is not none else "n/a" }}</span>{{ bar(r.avg_score / 100 if r.avg_score is not none else none, "risk") }}</td><td>{{ r.max_score if r.max_score is not none else "n/a" }}</td><td>{{ r.scored + r.unscored }}</td><td>{{ r.unscored }}</td></tr>
+    {% else %}<tr><td colspan="5">{{ empty("No resource with enough decisions.") }}</td></tr>{% endfor %}
     </tbody></table></div>
   </section>
-  <section class="card">
-    <h2>Dependency failures</h2>
-    <div class="scroll"><table class="num"><thead><tr><th>Bucket</th><th>Reason</th><th>Decisions</th></tr></thead><tbody>
+  <section class="panel">
+    <header class="panel-head"><h2>Dependency failures</h2><p class="panel-sub">denials no policy or risk rule asked for</p></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>Bucket</th><th>Reason</th><th>Decisions</th></tr></thead><tbody>
     {% for r in failures %}<tr><td class="nowrap">{{ r.bucket|when }}</td><td class="mono">{{ r.reason }}</td><td>{{ r.decisions }}</td></tr>
-    {% else %}<tr><td colspan="3" class="empty">None: every denial in this window came from policy or risk.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="3">{{ empty("None: every denial in this window came from policy or risk.") }}</td></tr>{% endfor %}
     </tbody></table></div>
   </section>
-  <section class="card">
-    <h2>Break-glass grants</h2>
-    <div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>Resource</th><th>Ticket</th></tr></thead><tbody>
-    {% for r in break_glass %}<tr><td class="nowrap"><a href="/dashboard/decisions/{{ r.decision_id }}">{{ r.decided_at|when }}</a></td><td>{{ r.subject_id }}</td><td class="mono">{{ r.resource_id }}</td><td>{% if r.ticket_id %}<span class="status serious"><span class="dot" aria-hidden="true"></span>{{ r.ticket_id }}</span>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="4" class="empty">None.</td></tr>{% endfor %}
+
+  <section class="panel span-2">
+    <header class="panel-head"><h2>Break-glass grants</h2><p class="panel-sub">emergency access, each one alerts the audit team</p></header>
+    <div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>Resource</th><th>Ticket</th></tr></thead><tbody>
+    {% for r in break_glass %}<tr class="linked"><td class="nowrap"><a href="/dashboard/decisions/{{ r.decision_id }}">{{ r.decided_at|when }}</a></td><td>{{ r.subject_id }}</td><td class="mono">{{ r.resource_id }}</td><td>{% if r.ticket_id %}<span class="tag tag-serious">{{ r.ticket_id }}</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4">{{ empty("No break-glass grant in this window.") }}</td></tr>{% endfor %}
     </tbody></table></div>
   </section>
 </section>

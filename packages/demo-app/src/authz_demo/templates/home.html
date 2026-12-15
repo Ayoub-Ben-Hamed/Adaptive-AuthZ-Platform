@@ -1,43 +1,76 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon %}
-{% macro row(href, kind, title, sub, badge=None, amount=None) -%}
-<li><a href="{{ href }}"><span class="icon">{{ icon(kind) }}</span><span class="title">{{ title }}<small>{{ sub }}</small></span>
-  {%- if amount %}<span class="amount">{{ amount }}</span>{% elif badge %}<span class="badge {{ badge|lower }}">{{ badge }}</span>{% else %}<span></span>{% endif %}
-  <span class="chev">{{ icon("chev", 14) }}</span></a></li>
+{% from "_icons.html" import icon, sensitivity %}
+{% macro row(href, kind, title, sub, level=None, amount=None) -%}
+<li><a href="{{ href }}"><span class="row-icon">{{ icon(kind) }}</span><span class="row-title">{{ title }}<small>{{ sub }}</small></span>
+  {%- if amount %}<span class="amount">{{ amount }}</span>{% elif level %}{{ sensitivity(level) }}{% else %}<span></span>{% endif %}
+  <span class="chev">{{ icon("chev", 15) }}</span></a></li>
 {%- endmacro %}
 {% block content %}
-<div class="card hero">
-  <div>
-    <h1>Welcome, {{ users[session.user_id].display_name if session.user_id in users else session.user_id }}</h1>
-    <p class="muted">Every link below is decided by the PDP when you open it.</p>
-    <div class="meta"><span class="badge plain">Session {{ session.handle }}</span><span class="badge {{ 'good' if session.acr != 'pwd' else 'plain' }}">Authenticated with {{ session.acr }}</span></div>
+{% set name = users[session.user_id].display_name if session.user_id in users else session.user_id %}
+{% set strong = session.acr != "pwd" %}
+<section class="welcome">
+  <p class="overline">Workspace</p>
+  <h1>Welcome back, {{ name }}</h1>
+  <p class="lead">Every link on this page is decided by the policy decision point at the moment you open it: you get the page, a request for a fresh code, or a refusal.</p>
+</section>
+
+<div class="home-grid">
+  <div class="home-main">
+    <section class="group" aria-labelledby="g-docs">
+      <div class="group-head"><h2 id="g-docs">Documents</h2><span class="group-note">sensitivity set by the owner</span></div>
+      <ul class="rows">
+        {{ row("/documents/doc-handbook", "doc", "Employee handbook", "Company", "LOW") }}
+        {{ row("/documents/fin-042", "doc", "Q3 budget review", "Finance", "MEDIUM") }}
+        {{ row("/documents/fin-900", "doc", "Acquisition plan", "Finance", "HIGH") }}
+        {{ row("/documents/doc-legal-7", "doc", "Supplier dispute file", "Finance, legal hold", "MEDIUM") }}
+        {{ row("/documents/sales-210", "doc", "Sales pipeline", "Sales", "MEDIUM") }}
+        {{ row("/documents/hr-policy-12", "doc", "Remote work policy", "HR", "MEDIUM") }}
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="g-exp">
+      <div class="group-head"><h2 id="g-exp">Expenses</h2><span class="group-note">owner and amount</span></div>
+      <ul class="rows">
+        {{ row("/expenses/exp-1001", "receipt", "exp-1001", "alice", amount="300.00 EUR") }}
+        {{ row("/expenses/exp-1002", "receipt", "exp-1002", "alice", amount="7200.00 EUR") }}
+        {{ row("/expenses/exp-1003", "receipt", "exp-1003", "bob", amount="450.00 EUR") }}
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="g-ops">
+      <div class="group-head"><h2 id="g-ops">HR and operations</h2></div>
+      <ul class="rows">
+        {{ row("/hr/payroll/payroll-2026-11", "users", "Payroll export 2026-11", "HR", "HIGH") }}
+        {{ row("/ops/console", "server", "Ops console", "Operations", "HIGH") }}
+      </ul>
+    </section>
   </div>
-  <form method="post" action="/mfa">
-    <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-    <button type="submit" class="secondary">{{ icon("shield", 16) }}Verify with MFA now</button>
-  </form>
+
+  <aside class="rail" aria-label="Your session">
+    <section class="card session">
+      <h2 class="card-title">Your session</h2>
+      <div class="level {{ 'strong' if strong else 'basic' }}">
+        <span class="level-meter" aria-hidden="true"><i class="on"></i><i{% if strong %} class="on"{% endif %}></i></span>
+        <div><strong>{{ "Multi-factor" if strong else "Password only" }}</strong><small>Signed in with <code>{{ session.acr }}</code></small></div>
+      </div>
+      <dl class="kv">
+        <dt>User</dt><dd>{{ session.user_id }}</dd>
+        <dt>Session</dt><dd class="mono">{{ session.handle }}</dd>
+      </dl>
+      <form method="post" action="/mfa">
+        <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+        <button type="submit" class="btn {{ 'btn-ghost' if strong else 'btn-primary' }} block">{{ icon("shield", 16) }}{{ "Verify again with MFA" if strong else "Verify with MFA now" }}</button>
+      </form>
+      <p class="fine">Sensitive pages can still ask for a fresh code when your last one is too old.</p>
+    </section>
+    <section class="card how">
+      <h2 class="card-title">How access works here</h2>
+      <ol class="steps">
+        <li><strong>You open a link.</strong> The portal sends who you are, what you open and from where.</li>
+        <li><strong>The PDP decides.</strong> Policies and your live risk score give allow, step up or deny.</li>
+        <li><strong>You see the result.</strong> The page, a code prompt, or a refusal with a decision id.</li>
+      </ol>
+    </section>
+  </aside>
 </div>
-
-<div class="section-title"><h2>Documents</h2></div>
-<ul class="list">
-  {{ row("/documents/doc-handbook", "doc", "Employee handbook", "Company", "LOW") }}
-  {{ row("/documents/fin-042", "doc", "Q3 budget review", "Finance", "MEDIUM") }}
-  {{ row("/documents/fin-900", "doc", "Acquisition plan", "Finance", "HIGH") }}
-  {{ row("/documents/doc-legal-7", "doc", "Supplier dispute file", "Finance, legal hold", "MEDIUM") }}
-  {{ row("/documents/sales-210", "doc", "Sales pipeline", "Sales", "MEDIUM") }}
-  {{ row("/documents/hr-policy-12", "doc", "Remote work policy", "HR", "MEDIUM") }}
-</ul>
-
-<div class="section-title"><h2>Expenses</h2></div>
-<ul class="list">
-  {{ row("/expenses/exp-1001", "receipt", "exp-1001", "alice", amount="300.00 EUR") }}
-  {{ row("/expenses/exp-1002", "receipt", "exp-1002", "alice", amount="7200.00 EUR") }}
-  {{ row("/expenses/exp-1003", "receipt", "exp-1003", "bob", amount="450.00 EUR") }}
-</ul>
-
-<div class="section-title"><h2>HR and operations</h2></div>
-<ul class="list">
-  {{ row("/hr/payroll/payroll-2026-11", "users", "Payroll export 2026-11", "HR", "HIGH") }}
-  {{ row("/ops/console", "server", "Ops console", "Operations", "HIGH") }}
-</ul>
 {% endblock %}

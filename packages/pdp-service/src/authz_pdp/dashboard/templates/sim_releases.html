@@ -1,48 +1,71 @@
 {% extends "sim_base.html" %}
+{% from "_ui.html" import icon, empty %}
 {% block title %}Releases{% endblock %}
 {% block body %}
-<div class="head">
-  <div class="titles"><span class="eyebrow">Policy lifecycle</span><h1>Releases</h1></div>
-  <p class="lead">Active release <strong>{{ active if active else "none" }}</strong>, generation {{ generation if generation else "n/a" }}. A draft is approved after a compare or replay against its base, then activated while its base is still active. Activating a superseded release is a rollback.</p>
-</div>
-<p id="error" class="status critical" role="alert" hidden></p>
-<section class="card">
-<div class="scroll"><table>
-  <thead><tr><th>Release</th><th>Status</th><th>Base</th><th>Created</th><th>Notes</th><th>History</th><th>Actions</th></tr></thead>
+{% set tones = {"active": "good", "approved": "good", "draft": "warning", "rejected": "critical", "superseded": "neutral"} %}
+{% set pending = releases|selectattr("status.value", "in", ["draft", "approved"])|map(attribute="row.release_no")|list %}
+<header class="page-head">
+  <div class="titles"><h1>Releases</h1>
+  <p class="sub">Active release <strong>{{ active if active else "none" }}</strong>, generation {{ generation if generation else "n/a" }}.</p></div>
+</header>
+<ol class="lifecycle" aria-label="Release lifecycle">
+  <li><span class="state state-warning"><span class="g" aria-hidden="true"></span>draft</span><p>A PAP write stores a draft on the active release.</p></li>
+  <li><span class="step-name">{{ icon("play", 13) }}compare or replay</span><p>Simulate it against its base.</p></li>
+  <li><span class="state state-good"><span class="g" aria-hidden="true"></span>approved</span><p>Approval needs a finished simulation run.</p></li>
+  <li><span class="state state-good"><span class="g" aria-hidden="true"></span>active</span><p>Only while its base is still active. Activating a superseded release is a rollback.</p></li>
+</ol>
+<p id="error" class="alert" role="alert" hidden></p>
+<section class="panel">
+<div class="table-wrap"><table>
+  <thead><tr><th>Release</th><th>Status</th><th>Base</th><th>Created</th><th>Notes</th><th>History</th><th class="right">Actions</th></tr></thead>
   <tbody>
   {% for info in releases %}
-    <tr>
-      <td class="mono">{{ info.row.release_no }}</td>
-      <td><span class="status {{ {'active': 'good', 'approved': 'good', 'draft': 'warning', 'rejected': 'critical'}.get(info.status.value, '') }}"><span class="dot" aria-hidden="true"></span>{{ info.status.value }}</span></td>
-      <td class="mono">{{ info.row.base_release_no if info.row.base_release_no else "" }}</td>
-      <td class="nowrap">{{ info.row.created_at | when }} <span class="muted">{{ info.row.created_by }}</span></td>
-      <td>{{ info.row.notes }}</td>
-      <td class="reasons">{% for e in info.events %}{{ e.event.value }}{% if e.note %} ({{ e.note }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
-      <td><div class="actions">
+    <tr{% if info.status.value == "active" %} class="is-active"{% endif %}>
+      <td class="mono rel-no">#{{ info.row.release_no }}</td>
+      <td><span class="state state-{{ tones.get(info.status.value, 'neutral') }}"><span class="g" aria-hidden="true"></span>{{ info.status.value }}</span></td>
+      <td class="mono">{{ ("#" ~ info.row.base_release_no) if info.row.base_release_no else "" }}</td>
+      <td class="nowrap">{{ info.row.created_at | when }}<span class="cell-sub">{{ info.row.created_by }}</span></td>
+      <td class="notes">{{ info.row.notes }}</td>
+      <td><ul class="events">{% for e in info.events %}<li><span class="ev">{{ e.event.value }}</span>{% if e.note %} <span class="dim">{{ e.note }}</span>{% endif %}</li>{% endfor %}</ul></td>
+      <td class="right"><div class="actions">
         {% if info.status.value == "draft" %}
-          <button type="button" data-action="compare" data-release="{{ info.row.release_no }}">Compare</button>
-          <button type="button" data-action="approve" data-release="{{ info.row.release_no }}">Approve</button>
-          <button type="button" data-action="reject" data-release="{{ info.row.release_no }}">Reject</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="compare" data-release="{{ info.row.release_no }}">Compare</button>
+          <button type="button" class="btn btn-sm" data-action="approve" data-release="{{ info.row.release_no }}">Approve</button>
+          <button type="button" class="btn btn-quiet btn-sm danger-text" data-action="reject" data-release="{{ info.row.release_no }}">Reject</button>
         {% elif info.status.value == "approved" %}
-          <button type="button" data-action="activate" data-release="{{ info.row.release_no }}">Activate</button>
-          <button type="button" data-action="reject" data-release="{{ info.row.release_no }}">Reject</button>
+          <button type="button" class="btn btn-sm" data-action="activate" data-release="{{ info.row.release_no }}">Activate</button>
+          <button type="button" class="btn btn-quiet btn-sm danger-text" data-action="reject" data-release="{{ info.row.release_no }}">Reject</button>
         {% elif info.status.value == "superseded" %}
-          <button type="button" data-action="activate" data-release="{{ info.row.release_no }}">Roll back</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="rollback" data-release="{{ info.row.release_no }}">Roll back</button>
         {% endif %}
       </div></td>
     </tr>
+  {% else %}<tr><td colspan="7">{{ empty("No release yet. Seed the policies first.") }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
 </section>
-<section class="card">
-  <div class="card-head"><div><h2>Replay audit history under a release</h2><p class="muted">Every recorded decision in the window is decided again with its recorded risk; nothing live is read or changed.</p></div></div>
-  <form id="replay" class="filters">
-    <label>Candidate release <input name="candidate" type="number" min="1" required></label>
-    <label>From (UTC) <input name="from" type="datetime-local" required></label>
-    <label>To (UTC) <input name="to" type="datetime-local" required></label>
-    <label>Baseline (empty: each record's release) <input name="baseline" type="number" min="1"></label>
-    <button type="submit">Start replay</button>
+<section class="panel">
+  <header class="panel-head"><h2>Replay audit history under a release</h2>
+    <p class="panel-sub">Every recorded decision in the window is decided again with its recorded risk; nothing live is read or changed.</p></header>
+  <form id="replay" class="toolbar in-panel">
+    <label class="field"><span>Candidate release</span><input name="candidate" type="number" min="1" required inputmode="numeric" value="{{ pending|max if pending else '' }}"></label>
+    <label class="field"><span>From (UTC)</span><input name="from" type="datetime-local" required></label>
+    <label class="field"><span>To (UTC)</span><input name="to" type="datetime-local" required></label>
+    <label class="field"><span>Baseline</span><input name="baseline" type="number" min="1" placeholder="each record's release" inputmode="numeric"></label>
+    <div class="toolbar-actions"><button type="submit" class="btn">{{ icon("history", 14) }}<span>Start replay</span></button></div>
   </form>
 </section>
+
+<dialog id="confirm" class="dialog" aria-labelledby="dlg-title">
+  <form method="dialog">
+    <h2 id="dlg-title"></h2>
+    <p id="dlg-body"></p>
+    <label class="field" id="dlg-note-field"><span id="dlg-note-label">Note</span><textarea id="dlg-note" rows="3" maxlength="500"></textarea></label>
+    <div class="dialog-actions">
+      <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+      <button type="submit" value="ok" class="btn" id="dlg-ok">Confirm</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}

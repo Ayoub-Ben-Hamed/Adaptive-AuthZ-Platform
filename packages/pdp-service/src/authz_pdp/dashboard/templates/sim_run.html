@@ -1,56 +1,86 @@
 {% extends "sim_base.html" %}
+{% from "_ui.html" import icon, verdict, empty %}
 {% block title %}Run {{ run.run_id }}{% endblock %}
+{% block head %}{{ super() }}{% if not summary and run.status.value in ("queued", "running") %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block body %}
-<div class="head">
-  <div class="titles"><span class="eyebrow"><a href="/admin/simulator/runs">Runs</a> / {{ run.kind.value }}</span>
-  <h1>{{ run.kind.value | capitalize }} of release {{ run.candidate_release_no }}</h1></div>
-  <p class="lead">Baseline {{ run.baseline_release_no if run.baseline_release_no else "the release recorded in each record" }}. Status {{ run.status.value }}{% if run.error %}: {{ run.error }}{% endif %}.</p>
-</div>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin/simulator/runs">{{ icon("arrow-left", 14) }}Runs</a></nav>
+<header class="page-head">
+  <div class="titles"><h1>{{ run.kind.value | capitalize }} of release #{{ run.candidate_release_no }}</h1>
+  <p class="sub">Baseline {{ ("#" ~ run.baseline_release_no) if run.baseline_release_no else "the release recorded in each record" }}. Status <strong>{{ run.status.value }}</strong>{% if run.error %}: {{ run.error }}{% endif %}.</p></div>
+</header>
 {% if summary %}
-<div class="tiles">
-  <div class="tile"><div class="label">Rows</div><div class="value">{{ summary.rows }}</div></div>
-  <div class="tile"><div class="label">Changed</div><div class="value">{{ summary.changed }}</div></div>
-  {% if run.kind.value == "replay" %}
-  <div class="tile"><div class="label">Fidelity</div><div class="value">{{ summary.reproduced }} / {{ summary.replayed }}</div><div class="sub">baseline reproduces the recorded decision</div></div>
-  <div class="tile"><div class="label">Not replayable</div><div class="value">{{ summary.not_replayable.values() | sum }}</div><div class="sub">{% for k, v in summary.not_replayable.items() %}{{ k }}: {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}</div></div>
-  <div class="tile"><div class="label">Reconstructed rows</div><div class="value">{{ summary.reconstructed_rows }}</div><div class="sub">{% for k, v in summary.reconstructed_paths.items() %}{{ k }} {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</div></div>
-  {% endif %}
-</div>
+<section class="band" aria-label="Run figures">
+  <dl class="stats">
+    <div><dt>Rows</dt><dd>{{ summary.rows }}</dd></div>
+    <div><dt>Changed</dt><dd>{% if summary.changed %}<span class="state state-warning"><span class="g" aria-hidden="true"></span>{{ summary.changed }}</span>{% else %}<span class="state state-good"><span class="g" aria-hidden="true"></span>0</span>{% endif %}</dd><p>{{ ((summary.changed / summary.rows * 100)|round(1) ~ " % of rows") if summary.rows else "" }}</p></div>
+    {% if run.kind.value == "replay" %}
+    <div><dt>Fidelity</dt><dd>{{ summary.reproduced }} / {{ summary.replayed }}</dd><p>baseline reproduces the recorded decision</p></div>
+    <div><dt>Not replayable</dt><dd>{{ summary.not_replayable.values() | sum }}</dd><p>{% for k, v in summary.not_replayable.items() %}{{ k }}: {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}</p></div>
+    <div><dt>Reconstructed rows</dt><dd>{{ summary.reconstructed_rows }}</dd><p>{% for k, v in summary.reconstructed_paths.items() %}{{ k }} {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</p></div>
+    {% endif %}
+  </dl>
+</section>
+{% set ns = namespace(peak=0) %}
+{% for row in matrix %}{% set i = loop.index0 %}{% for n in row %}{% if loop.index0 != i and n > ns.peak %}{% set ns.peak = n %}{% endif %}{% endfor %}{% endfor %}
 <div class="grid">
-  <section class="card"><h2>Transitions <span class="muted">rows: baseline, columns: candidate</span></h2>
-    <div class="scroll"><table class="num"><thead><tr><th></th>{% for e in effects %}<th class="num">{{ e }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in matrix %}<tr><th>{{ effects[loop.index0] }}</th>{% for n in row %}<td class="num">{{ n }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  <section class="panel">
+    <header class="panel-head"><h2>Transitions</h2><p class="panel-sub">rows: baseline, columns: candidate</p></header>
+    <div class="matrix-wrap">
+      <table class="matrix">
+        <thead><tr><th><span class="sr">Baseline</span></th>{% for e in effects %}<th scope="col">{{ verdict(e) }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row in matrix %}{% set i = loop.index0 %}<tr><th scope="row">{{ verdict(effects[i]) }}</th>
+          {% for n in row %}{% set j = loop.index0 %}
+          {% if i == j %}<td class="cell diag">{{ n }}</td>
+          {% else %}<td class="cell {{ 'loosen' if j < i else 'tighten' }} heat-{{ 0 if n == 0 else [((n / ns.peak) * 4)|round(0, 'ceil')|int, 1]|max }}">{{ n }}</td>{% endif %}
+          {% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+      <ul class="matrix-key">
+        <li><span class="sw loosen" aria-hidden="true"></span>candidate is more permissive</li>
+        <li><span class="sw tighten" aria-hidden="true"></span>candidate refuses more</li>
+        <li><span class="sw diag" aria-hidden="true"></span>unchanged</li>
+      </ul>
+    </div>
   </section>
   {% if run.kind.value == "replay" %}
-  <section class="card"><h2>Policies that explain the changes</h2>
-    <div class="scroll"><table class="num"><thead><tr><th>Policy</th><th>Changed</th></tr></thead><tbody>{% for p in summary.by_policy %}<tr><td class="mono">{{ p.policy }}</td><td>{{ p.changed }}</td></tr>{% endfor %}</tbody></table></div>
+  <section class="panel"><header class="panel-head"><h2>Policies that explain the changes</h2></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>Policy</th><th>Changed</th></tr></thead><tbody>{% for p in summary.by_policy %}<tr><td class="mono">{{ p.policy }}</td><td>{{ p.changed }}</td></tr>{% else %}<tr><td colspan="2">{{ empty("No change.") }}</td></tr>{% endfor %}</tbody></table></div>
   </section>
-  <section class="card"><h2>Users affected</h2>
-    <div class="scroll"><table class="num"><thead><tr><th>Subject</th><th>Changed</th></tr></thead><tbody>{% for s in summary.by_subject %}<tr><td>{{ s.subject }}</td><td>{{ s.changed }}</td></tr>{% endfor %}</tbody></table></div>
+  <section class="panel"><header class="panel-head"><h2>Users affected</h2></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>Subject</th><th>Changed</th></tr></thead><tbody>{% for s in summary.by_subject %}<tr><td>{{ s.subject }}</td><td>{{ s.changed }}</td></tr>{% else %}<tr><td colspan="2">{{ empty("No change.") }}</td></tr>{% endfor %}</tbody></table></div>
   </section>
-  <section class="card"><h2>Resources affected</h2>
-    <div class="scroll"><table class="num"><thead><tr><th>Resource</th><th>Changed</th></tr></thead><tbody>{% for s in summary.by_resource %}<tr><td class="mono">{{ s.resource }}</td><td>{{ s.changed }}</td></tr>{% endfor %}</tbody></table></div>
+  <section class="panel"><header class="panel-head"><h2>Resources affected</h2></header>
+    <div class="table-wrap"><table class="num"><thead><tr><th>Resource</th><th>Changed</th></tr></thead><tbody>{% for s in summary.by_resource %}<tr><td class="mono">{{ s.resource }}</td><td>{{ s.changed }}</td></tr>{% else %}<tr><td colspan="2">{{ empty("No change.") }}</td></tr>{% endfor %}</tbody></table></div>
   </section>
   {% else %}
-  <section class="card"><h2>Changed scenarios</h2><p class="mono">{{ summary.changed_ids | join(", ") or "none" }}</p>
-    <h2>Hand-written expectations not met by the candidate</h2><p class="mono">{{ summary.expectations_unmet | join(", ") or "none" }}</p></section>
+  <section class="panel padded">
+    <h2>Changed scenarios</h2>
+    {% if summary.changed_ids %}<ul class="chips">{% for c in summary.changed_ids %}<li class="mono">{{ c }}</li>{% endfor %}</ul>{% else %}<p class="dim">None.</p>{% endif %}
+    <h2>Hand-written expectations not met by the candidate</h2>
+    {% if summary.expectations_unmet %}<ul class="chips chips-critical">{% for c in summary.expectations_unmet %}<li class="mono">{{ c }}</li>{% endfor %}</ul>{% else %}<p class="dim">None: the candidate meets every expectation.</p>{% endif %}
+  </section>
   {% endif %}
 </div>
 {% for transition, rows in samples.items() %}
-<section class="card"><h2>Samples <span class="muted mono">{{ transition }}</span></h2>
-  <div class="scroll"><table><thead><tr><th>Decision</th><th>When</th><th>Subject</th><th>Resource</th><th>Baseline</th><th>Candidate</th><th>Culprits</th></tr></thead>
+{% set pair = transition.split("->") %}
+<section class="panel">
+  <header class="panel-head"><h2 class="transition">Samples {{ verdict(pair[0]) }}<span class="arrow" aria-label="to">{{ icon("arrow-right", 14) }}</span>{{ verdict(pair[1]) }}</h2></header>
+  <div class="table-wrap"><table><thead><tr><th>Decision</th><th>When</th><th>Subject</th><th>Resource</th><th>Baseline</th><th>Candidate</th><th>Culprits</th></tr></thead>
   <tbody>{% for s in rows %}
-    <tr>
+    <tr class="linked">
       <td class="mono"><a href="/dashboard/decisions/{{ s.decision_id }}">{{ s.decision_id | truncate(13, true, "") }}</a></td>
       <td class="nowrap">{{ s.decided_at | when }}</td><td>{{ s.subject }}</td><td class="mono">{{ s.resource }} {{ s.action }}</td>
-      <td><strong>{{ s.baseline.decision }}</strong> <span class="reasons">{{ s.baseline.reasons | join(", ") }}</span></td>
-      <td><strong>{{ s.candidate.decision }}</strong> <span class="reasons">{{ s.candidate.reasons | join(", ") }}</span></td>
+      <td>{{ verdict(s.baseline.decision) }}<span class="cell-sub reasons">{{ s.baseline.reasons | join(", ") }}</span></td>
+      <td>{{ verdict(s.candidate.decision) }}<span class="cell-sub reasons">{{ s.candidate.reasons | join(", ") }}</span></td>
       <td class="mono">{{ s.culprits | join(", ") }}</td>
     </tr>{% endfor %}
   </tbody></table></div>
 </section>
 {% endfor %}
 {% else %}
-<section class="card state"><h1>Running</h1><p>No report yet. Progress: {{ run.progress }}</p><a class="button" href="">Refresh</a></section>
+<section class="blank">
+  {% if run.status.value == "failed" %}<div class="blank-icon" aria-hidden="true">{{ icon("x", 22) }}</div><h1>Run failed</h1><p>No report: {{ run.error or "the run stopped without one" }}.</p>
+  {% else %}<div class="blank-icon spin" aria-hidden="true"></div><h1>Running</h1><p>No report yet. Progress: <span class="mono">{{ run.progress }}</span>. This page refreshes every 3 seconds.</p>{% endif %}
+  <a class="btn btn-ghost" href="">{{ icon("refresh", 14) }}Refresh now</a>
+</section>
 {% endif %}
 {% endblock %}

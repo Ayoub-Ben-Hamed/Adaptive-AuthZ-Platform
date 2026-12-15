@@ -2,21 +2,22 @@
 {% from "_icons.html" import icon %}
 {% block title %}Phones{% endblock %}
 {% block content %}
-<div class="card">
-  <div class="state-icon">{{ icon("phone", 22) }}</div>
+<section class="welcome">
+  <p class="overline">Lab</p>
   <h1>Simulated phones</h1>
-  <p class="lead">The last codes each user received. In a real deployment this is the user's own device.</p>
-  <div class="scroll"><table>
-    <thead><tr><th>User</th><th>Code</th><th>Sent at</th><th>For</th></tr></thead>
-    <tbody>
-    {% for user, messages in inbox.items() %}
-      {% for m in messages %}
-        <tr><td>{{ users[user].display_name if user in users else user }}</td><td><code>{{ m.code }}</code></td><td>{{ m.issued_at.strftime("%H:%M:%S") }}</td><td>{{ m.purpose }}</td></tr>
-      {% endfor %}
-    {% else %}
-      <tr><td colspan="4" class="muted">No code sent yet.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-</div>
+  <p class="lead">The last codes each user received. In a real deployment this is the user's own device. Reload to see new codes.</p>
+</section>
+<ul class="phones">
+{% for user, messages in inbox.items() %}
+  {% for m in messages %}
+  <li class="sms">
+    <div class="sms-head"><span class="avatar" aria-hidden="true">{{ user[:1] }}</span><span class="sms-who">{{ users[user].display_name if user in users else user }}<small>{{ m.purpose }}</small></span><time>{{ m.issued_at.strftime("%H:%M:%S") }}</time></div>
+    <p class="sms-body">Your Veritas code is</p>
+    <div class="sms-code"><code>{{ m.code }}</code><button type="button" class="icon-btn" data-copy="{{ m.code }}" aria-label="Copy code">{{ icon("copy", 15) }}</button></div>
+  </li>
+  {% endfor %}
+{% else %}
+  <li class="sms-empty"><span class="seal small" aria-hidden="true">{{ icon("phone", 20) }}</span>No code sent yet. Open a page that asks for a step-up.</li>
+{% endfor %}
+</ul>
 {% endblock %}

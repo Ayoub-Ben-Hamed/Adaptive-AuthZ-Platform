@@ -1,21 +1,24 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Ops console{% endblock %}
 {% block head %}<script src="/static/ops.js" defer></script>{% endblock %}
 {% block content %}
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Operations</span></nav>
-<div class="card">
-  <div class="doc-head">
-    <div><h1>Ops console</h1><p class="muted">Service {{ console.service }}</p></div>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Operations</span></nav>
+<div class="paper wide">
+  <header class="paper-head">
+    <div><p class="overline">Operations</p><h1>Ops console</h1></div>
     <div class="row">
-      <a class="button small" href="/ops/console/restart">Restart service</a>
-      <a class="button ghost small" href="/ops/break-glass">Declare break-glass</a>
+      <a class="btn btn-primary btn-sm" href="/ops/console/restart">{{ icon("refresh", 15) }}Restart service</a>
+      <a class="btn btn-ghost btn-sm danger-text" href="/ops/break-glass">{{ icon("alert", 15) }}Declare break-glass</a>
     </div>
+  </header>
+  <dl class="tiles">
+    <div><dt>Service</dt><dd class="mono">{{ console.service }}</dd></div>
+    <div><dt>Restarts</dt><dd>{{ console.restarts }}</dd></div>
+  </dl>
+  <div class="terminal-frame">
+    <div class="terminal-bar"><span class="live" aria-hidden="true"></span><h2>Live feed</h2><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <pre id="feed" class="terminal" aria-live="polite"></pre>
   </div>
-  <div class="stats">
-    <div class="stat"><span>Service</span><strong>{{ console.service }}</strong></div>
-    <div class="stat"><span>Restarts</span><strong>{{ console.restarts }}</strong></div>
-  </div>
-  <div class="terminal-bar"><span class="live" aria-hidden="true"></span><h2>Live feed</h2></div>
-  <pre id="feed" class="terminal" aria-live="polite"></pre>
 </div>
 {% endblock %}

@@ -3,15 +3,16 @@
 {% block title %}Break-glass{% endblock %}
 {% block body_class %}centered{% endblock %}
 {% block content %}
-<div class="card">
-  <div class="state-icon bad">{{ icon("alert", 22) }}</div>
+<div class="card state">
+  <div class="seal seal-bad" aria-hidden="true">{{ icon("alert", 24) }}</div>
   <h1>Declare an emergency</h1>
   <p class="lead">For 5 minutes your admin requests carry this incident ticket.</p>
   <p class="notice">The PDP still decides: you must be eligible, the ticket must look like <code>INC-123</code>, and a fresh MFA is required. Every use alerts the audit team.</p>
-  <form method="post" action="/ops/break-glass">
+  <form method="post" action="/ops/break-glass" class="stack">
     <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-    <p><label>Incident ticket <input name="ticket" maxlength="32" placeholder="INC-123" autocomplete="off" required></label></p>
-    <button type="submit" class="danger block">Declare break-glass</button>
+    <label class="field"><span>Incident ticket</span><input name="ticket" maxlength="32" placeholder="INC-123" autocomplete="off" spellcheck="false" required></label>
+    <button type="submit" class="btn btn-danger block lg">Declare break-glass</button>
   </form>
+  <a class="btn btn-quiet block" href="/ops/console">Cancel</a>
 </div>
 {% endblock %}

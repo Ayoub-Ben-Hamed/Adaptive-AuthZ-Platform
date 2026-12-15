@@ -34,7 +34,7 @@ def _runs(request: Request) -> SimulationRuns:
 async def try_request(user: Admin) -> HTMLResponse:
     """A request editor with overrides; the trace is drawn by simulator.js from the evaluate API."""
     example = json.dumps(AUTHORIZE_EXAMPLE, indent=2)
-    return _render("sim_try.html", page="try", user=user, example=example)
+    return _render("sim_try.html", page="try", user=user, role="admin", example=example)
 
 
 @router.get("/releases", response_class=HTMLResponse)
@@ -45,6 +45,7 @@ async def releases(request: Request, user: Admin) -> HTMLResponse:
         "sim_releases.html",
         page="releases",
         user=user,
+        role="admin",
         releases=infos,
         active=state.active_release_no if state else None,
         generation=state.generation if state else None,
@@ -54,7 +55,7 @@ async def releases(request: Request, user: Admin) -> HTMLResponse:
 @router.get("/runs", response_class=HTMLResponse)
 async def runs(request: Request, user: Admin) -> HTMLResponse:
     """Compare and replay runs, newest first."""
-    return _render("sim_runs.html", page="runs", user=user, runs=await _runs(request).recent())
+    return _render("sim_runs.html", page="runs", user=user, role="admin", runs=await _runs(request).recent())
 
 
 @router.get("/runs/{run_id}", response_class=HTMLResponse)
@@ -62,7 +63,7 @@ async def run(run_id: uuid.UUID, request: Request, user: Admin) -> HTMLResponse:
     """The impact report of one run: transition matrix, groupings, samples linked to the audit."""
     found = await _runs(request).get(run_id)
     if found is None:
-        return _render("sim_missing.html", page="runs", user=user, run_id=run_id)
+        return _render("sim_missing.html", page="runs", user=user, role="admin", run_id=run_id)
     summary: dict[str, Any] = found.summary or {}
     cells = {(t["from"], t["to"]): t["count"] for t in summary.get("transitions", [])}
     matrix = [[cells.get((a.value, b.value), 0) for b in EFFECTS] for a in EFFECTS]
@@ -70,6 +71,7 @@ async def run(run_id: uuid.UUID, request: Request, user: Admin) -> HTMLResponse:
         "sim_run.html",
         page="runs",
         user=user,
+        role="admin",
         run=found,
         summary=summary,
         effects=[e.value for e in EFFECTS],

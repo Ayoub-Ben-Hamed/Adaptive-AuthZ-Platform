@@ -1,47 +1,75 @@
 {% extends "sim_base.html" %}
+{% from "_ui.html" import icon %}
 {% block title %}Try a request{% endblock %}
+{% block body_class %}wide{% endblock %}
 {% block body %}
-<div class="head">
-  <div class="titles"><span class="eyebrow">What-if</span><h1>Try a request</h1></div>
-  <p class="lead">The production decision step on today's attributes and live risk. Overrides turn it into a what-if; nothing is recorded or changed.</p>
-</div>
-<form id="try" class="grid">
-  <section class="card">
-    <h2><label for="request">Authorization request (JSON)</label></h2>
-    <textarea id="request" name="request" rows="18" class="mono" spellcheck="false">{{ example }}</textarea>
-  </section>
-  <section class="card">
-    <h2><label for="overrides">Attribute overrides <span class="muted">catalog path to value, null for missing</span></label></h2>
-    <textarea id="overrides" name="overrides" rows="6" class="mono" spellcheck="false">{}</textarea>
-    <h2><label for="risk">Risk override <span class="muted">empty: live risk</span></label></h2>
-    <textarea id="risk" name="risk" rows="3" class="mono" spellcheck="false" placeholder='{"level": "HIGH"} or {"score": 72, "projected_score": 20}'></textarea>
-    <div class="filters try-run">
-      <label>Release (empty: active) <input id="release" name="release" type="number" min="1"></label>
-      <button type="submit">Evaluate</button>
+<header class="page-head">
+  <div class="titles"><h1>Try a request</h1>
+  <p class="sub">The production decision step, on today's attributes and live risk. Overrides turn it into a what-if; nothing is recorded or changed.</p></div>
+</header>
+<div class="workbench">
+  <form id="try" class="panel editor" novalidate>
+    <div class="ed-block">
+      <div class="ed-head"><label for="request">Request</label><span class="hint">body of <code>POST /v1/authorize</code></span>
+        <button type="button" class="btn btn-quiet btn-sm" data-format="request">{{ icon("braces", 14) }}Format</button></div>
+      <textarea id="request" name="request" rows="17" class="code" spellcheck="false" aria-describedby="request-error">{{ example }}</textarea>
+      <p class="field-error" id="request-error" hidden></p>
+    </div>
+    <div class="ed-block">
+      <div class="ed-head"><label for="overrides">Attribute overrides</label><span class="hint">catalog path to value, <code>null</code> for missing</span>
+        <button type="button" class="btn btn-quiet btn-sm" data-format="overrides">{{ icon("braces", 14) }}Format</button></div>
+      <textarea id="overrides" name="overrides" rows="4" class="code" spellcheck="false" aria-describedby="overrides-error">{}</textarea>
+      <p class="field-error" id="overrides-error" hidden></p>
+    </div>
+    <div class="ed-block">
+      <div class="ed-head"><label for="risk">Risk override</label><span class="hint">empty: live risk</span></div>
+      <textarea id="risk" name="risk" rows="2" class="code" spellcheck="false" aria-describedby="risk-error" placeholder='{"level": "HIGH"}  or  {"score": 72, "projected_score": 20}'></textarea>
+      <p class="field-error" id="risk-error" hidden></p>
+    </div>
+    <div class="ed-foot">
+      <label class="field field-inline"><span>Release</span><input id="release" name="release" type="number" min="1" placeholder="active" inputmode="numeric"></label>
+      <span class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Enter</kbd></span>
+      <button type="submit" class="btn" id="evaluate">{{ icon("play", 14) }}<span>Evaluate</span></button>
+    </div>
+  </form>
+
+  <section class="result" aria-live="polite" aria-label="Result">
+    <p id="error" class="alert" role="alert" hidden></p>
+    <div id="placeholder" class="result-empty">
+      <div class="blank-icon" aria-hidden="true">{{ icon("play", 20) }}</div>
+      <h2>No evaluation yet</h2>
+      <p>Edit the request on the left and press Evaluate. The trace shows every policy, tier, risk rule and attribute the decision used.</p>
+    </div>
+    <div id="result" hidden>
+      <header class="verdict-head compact" id="r-head">
+        <div class="verdict-glyph" aria-hidden="true"><span class="g"></span></div>
+        <div class="titles"><h2 id="r-decision"></h2><p class="reasons" id="r-reasons"></p></div>
+      </header>
+      <dl class="facts-grid cols-2">
+        <div><dt>Matrix step</dt><dd id="r-step"></dd></div>
+        <div><dt>Risk</dt><dd><span id="r-risk"></span> <span class="dim" id="r-risk-source"></span></dd></div>
+        <div><dt>Sensitivity</dt><dd id="r-sensitivity"></dd></div>
+        <div><dt>Cache</dt><dd id="r-cache"></dd></div>
+      </dl>
+      <section class="panel">
+        <header class="panel-head"><h2>Policies of release <span id="r-release"></span></h2></header>
+        <div class="table-wrap"><table><thead><tr><th>Policy</th><th>Tier</th><th>Outcome</th><th>Truth</th><th>Leaves or reason skipped</th></tr></thead><tbody id="r-policies"></tbody></table></div>
+      </section>
+      <div class="grid">
+        <section class="panel">
+          <header class="panel-head"><h2>Tiers</h2></header>
+          <div class="table-wrap"><table><thead><tr><th>Tier</th><th>Algorithm</th><th>Outcome</th><th>Final</th></tr></thead><tbody id="r-tiers"></tbody></table></div>
+        </section>
+        <section class="panel">
+          <header class="panel-head"><h2>Risk rules</h2></header>
+          <div class="table-wrap"><table class="num"><thead><tr><th>Rule</th><th>Points</th></tr></thead><tbody id="r-rules"></tbody></table></div>
+        </section>
+      </div>
+      <section class="panel">
+        <header class="panel-head"><h2>Attributes and their source</h2></header>
+        <div class="table-wrap"><table><thead><tr><th>Path</th><th>Value</th><th>Source</th></tr></thead><tbody id="r-attributes"></tbody></table></div>
+      </section>
     </div>
   </section>
-</form>
-<p id="error" class="status critical" role="alert" hidden></p>
-<section id="result" hidden>
-  <div class="tiles">
-    <div class="tile"><div class="label">Decision</div><div class="value" id="r-decision"></div><div class="sub reasons" id="r-reasons"></div></div>
-    <div class="tile"><div class="label">Matrix step</div><div class="sub step" id="r-step"></div></div>
-    <div class="tile"><div class="label">Risk</div><div class="value" id="r-risk"></div><div class="sub" id="r-risk-source"></div></div>
-    <div class="tile"><div class="label">Sensitivity, cache</div><div class="value" id="r-sensitivity"></div><div class="sub" id="r-cache"></div></div>
-  </div>
-  <div class="grid">
-    <section class="card wide"><h2>Policies of release <span id="r-release"></span></h2>
-      <div class="scroll"><table><thead><tr><th>Policy</th><th>Tier</th><th>Outcome</th><th>Truth</th><th>Leaves or reason skipped</th></tr></thead><tbody id="r-policies"></tbody></table></div>
-    </section>
-    <section class="card"><h2>Tiers</h2>
-      <div class="scroll"><table><thead><tr><th>Tier</th><th>Algorithm</th><th>Outcome</th><th>Final</th></tr></thead><tbody id="r-tiers"></tbody></table></div>
-    </section>
-    <section class="card"><h2>Risk rules</h2>
-      <div class="scroll"><table class="num"><thead><tr><th>Rule</th><th>Points</th></tr></thead><tbody id="r-rules"></tbody></table></div>
-    </section>
-    <section class="card wide"><h2>Attributes and their source</h2>
-      <div class="scroll"><table><thead><tr><th>Path</th><th>Value</th><th>Source</th></tr></thead><tbody id="r-attributes"></tbody></table></div>
-    </section>
-  </div>
-</section>
+</div>
 {% endblock %}

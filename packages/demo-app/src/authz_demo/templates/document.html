@@ -2,15 +2,15 @@
 {% from "_icons.html" import icon %}
 {% block title %}{{ doc.title }}{% endblock %}
 {% block content %}
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Documents</span><span aria-hidden="true">/</span><span>{{ doc.id }}</span></nav>
-<article class="card">
-  <div class="doc-head">
-    <div><h1>{{ doc.title }}</h1><p class="muted">Document {{ doc.id }}</p></div>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Documents</span><span aria-hidden="true">/</span><span aria-current="page">{{ doc.id }}</span></nav>
+<article class="paper">
+  <header class="paper-head">
+    <div><p class="overline">Document <span class="mono">{{ doc.id }}</span></p><h1>{{ doc.title }}</h1></div>
     <div class="row">
-      <a class="button secondary small" href="/documents/{{ doc.id }}/edit">Edit</a>
-      <a class="button ghost small" href="/documents/{{ doc.id }}/delete">Delete</a>
+      <a class="btn btn-ghost btn-sm" href="/documents/{{ doc.id }}/edit">{{ icon("edit", 15) }}Edit</a>
+      <a class="btn btn-quiet btn-sm danger-text" href="/documents/{{ doc.id }}/delete">{{ icon("trash", 15) }}Delete</a>
     </div>
-  </div>
-  <div class="doc-body">{{ doc.body }}</div>
+  </header>
+  <div class="prose">{{ doc.body }}</div>
 </article>
 {% endblock %}

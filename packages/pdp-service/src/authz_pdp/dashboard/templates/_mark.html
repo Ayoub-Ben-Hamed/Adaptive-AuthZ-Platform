@@ -1,11 +1,7 @@
 <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="mark-fill" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6366f1"/>
-      <stop offset="1" stop-color="#1baf7a"/>
-    </linearGradient>
-  </defs>
-  <rect width="32" height="32" rx="8" fill="url(#mark-fill)"/>
-  <path d="M16 6.5 9 9.2v6.1c0 4.6 3 8.4 7 10.2 4-1.8 7-5.6 7-10.2V9.2L16 6.5Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="m12.8 15.8 2.3 2.3 4.3-4.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect class="mark-bg" width="32" height="32" rx="8"/>
+  <path class="mark-stem" d="M16 25.5V16M16 16 9.5 9.5M16 16V8M16 16l6.5-6.5" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle class="mark-allow" cx="9" cy="9" r="2.6"/>
+  <circle class="mark-step" cx="16" cy="7" r="2.6"/>
+  <circle class="mark-deny" cx="23" cy="9" r="2.6"/>
 </svg>

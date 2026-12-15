@@ -18,6 +18,8 @@ async def test_pages_render_the_lifecycle_and_a_report(fresh_engine: AsyncEngine
         assert "script-src 'self'" in page.headers["Content-Security-Policy"]
         assert "<script>" not in page.text  # no inline script
         assert (await client.get("/admin/simulator")).status_code == 401
+        console = await client.get("/dashboard", headers=AUTH)
+        assert 'href="/admin/simulator/releases"' in console.text  # the admin sees the policy pages
         created = (
             await client.post("/api/v1/admin/policies", content=json.dumps(SALES_READS), headers=JSON)
         ).json()

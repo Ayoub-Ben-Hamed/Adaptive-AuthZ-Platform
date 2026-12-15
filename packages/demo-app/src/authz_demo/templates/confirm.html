@@ -3,14 +3,14 @@
 {% block title %}{{ title }}{% endblock %}
 {% block body_class %}centered{% endblock %}
 {% block content %}
-<div class="card">
-  <div class="state-icon warn">{{ icon("alert", 22) }}</div>
+<div class="card state">
+  <div class="seal seal-warn" aria-hidden="true">{{ icon("alert", 24) }}</div>
   <h1>{{ title }}</h1>
   <dl class="facts">{% for name, value in details %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
   <form method="post" action="{{ action }}">
     <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-    <div class="stack-sm"><button type="submit" class="block">{{ button }}</button><a class="button ghost block" href="/">Cancel</a></div>
+    <div class="stack-sm"><button type="submit" class="btn btn-primary block lg">{{ button }}</button><a class="btn btn-quiet block" href="/">Cancel</a></div>
   </form>
-  <p class="footnote">Submitting asks the PDP again; a step-up done for this page still has to be fresh.</p>
+  <p class="fine">Submitting asks the PDP again; a step-up done for this page still has to be fresh.</p>
 </div>
 {% endblock %}

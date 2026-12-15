@@ -79,6 +79,13 @@ async def test_overview_shows_the_windows_numbers_under_a_strict_csp(
     )  # G8 9 + G9 4 + G11 3 + G12 2 (G14b is outside)
 
 
+async def test_the_auditor_sees_no_policy_section(client: Client) -> None:
+    c, _ = client
+    html = (await c.get("/dashboard", headers=AUDITOR)).text
+    assert "/admin/simulator" not in html  # admin-only pages are not offered to the auditor
+    assert "auditor" in html
+
+
 async def test_users_page_flags_the_spike(client: tuple[httpx.AsyncClient, str]) -> None:
     c, _ = client
     html = (await c.get("/dashboard/users", headers=AUDITOR)).text

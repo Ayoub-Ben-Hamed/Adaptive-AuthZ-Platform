@@ -1,20 +1,24 @@
 {% extends "base.html" %}
+{% from "_ui.html" import bar, empty %}
 {% block title %}Users{% endblock %}
 {% block body %}
-<div class="head"><div class="titles"><span class="eyebrow">Behaviour</span><h1>Users</h1></div>{% set extra = "" %}{% include "_range.html" %}</div>
-<section class="card">
-  <div class="card-head"><div><h2>Sudden deny spikes <span class="muted">last hour of the window against the 24 hours before it</span></h2>
-  <p class="muted">Flagged when the last hour has at least 5 denials and more than mean + 3 x max(stddev, 1) of the user's previous 24 hours (hours without denials count as 0).</p></div></div>
-  <div class="scroll"><table class="num"><thead><tr><th>User</th><th>Last hour</th><th>Baseline mean</th><th>Baseline stddev</th><th>Threshold</th></tr></thead><tbody>
-  {% for r in spikes %}<tr><td><span class="status critical"><span class="dot" aria-hidden="true"></span>spike</span> <a href="/dashboard/decisions?subject_id={{ r.subject_id }}&decision=DENY">{{ r.subject_id }}</a></td><td>{{ r.current }}</td><td>{{ r.baseline_mean }}</td><td>{{ r.baseline_stddev }}</td><td>{{ r.threshold }}</td></tr>
-  {% else %}<tr><td colspan="5" class="empty">No spike.</td></tr>{% endfor %}
+<header class="page-head">
+  <div class="titles"><h1>Users</h1><p class="sub">Who is being refused, and whose refusals suddenly jumped.</p></div>
+  {% set extra = "" %}{% include "_range.html" %}
+</header>
+<section class="panel">
+  <header class="panel-head"><h2>Sudden deny spikes</h2>
+    <p class="panel-sub">Last hour of the window against the 24 hours before it. Flagged at 5 or more denials and above mean + 3 &times; max(stddev, 1); hours without denials count as 0.</p></header>
+  <div class="table-wrap"><table class="num"><thead><tr><th>User</th><th>Last hour</th><th>Baseline mean</th><th>Baseline stddev</th><th>Threshold</th></tr></thead><tbody>
+  {% for r in spikes %}<tr class="linked alert-row"><td><span class="tag tag-critical">spike</span> <a href="/dashboard/decisions?subject_id={{ r.subject_id }}&decision=DENY">{{ r.subject_id }}</a></td><td><strong>{{ r.current }}</strong></td><td>{{ r.baseline_mean }}</td><td>{{ r.baseline_stddev }}</td><td>{{ r.threshold }}</td></tr>
+  {% else %}<tr><td colspan="5">{{ empty("No spike: every user is within their usual pattern.") }}</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
-<section class="card">
-  <h2>Most denied users</h2>
-  <div class="scroll"><table class="num"><thead><tr><th>User</th><th>Denials</th><th>Decisions</th><th>Share</th></tr></thead><tbody>
-  {% for r in top %}<tr><td><a href="/dashboard/decisions?range={{ chosen.key }}&subject_id={{ r.subject_id }}">{{ r.subject_id }}</a></td><td>{{ r.denies }}</td><td>{{ r.decisions }}</td><td>{{ r.deny_share|pct }}</td></tr>
-  {% else %}<tr><td colspan="4" class="empty">No denial.</td></tr>{% endfor %}
+<section class="panel">
+  <header class="panel-head"><h2>Most denied users</h2><p class="panel-sub">top 25 in the window</p></header>
+  <div class="table-wrap"><table class="num"><thead><tr><th>User</th><th>Denials</th><th>Decisions</th><th class="rate">Share denied</th></tr></thead><tbody>
+  {% for r in top %}<tr class="linked"><td><a href="/dashboard/decisions?range={{ chosen.key }}&subject_id={{ r.subject_id }}">{{ r.subject_id }}</a></td><td>{{ r.denies }}</td><td>{{ r.decisions }}</td><td class="rate"><span>{{ r.deny_share|pct }}</span>{{ bar(r.deny_share, "deny") }}</td></tr>
+  {% else %}<tr><td colspan="4">{{ empty("No denial in this window.") }}</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
 {% endblock %}

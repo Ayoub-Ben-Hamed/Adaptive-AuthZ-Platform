@@ -20,7 +20,7 @@ from authz_core.model.base import Id
 from authz_pdp.audit.explain import explain
 from authz_pdp.dashboard import queries as q
 from authz_pdp.dashboard.store import Cursor, CursorError, DecisionFilters, one, page, reading
-from authz_pdp.security.admin import require_reader
+from authz_pdp.security.admin import check_credentials, require_reader
 
 log = structlog.get_logger(__name__)
 
@@ -104,6 +104,12 @@ def _render(name: str, **context: Any) -> HTMLResponse:
             "Referrer-Policy": "no-referrer",
         },
     )
+
+
+def _role(request: Request) -> str:
+    """``admin`` or ``auditor``: the console shows the policy pages to the admin only."""
+    admin = check_credentials(request.app.state.settings, request.headers.get("authorization"))
+    return "auditor" if admin is None else "admin"
 
 
 def _engine(request: Request) -> AsyncEngine:
@@ -194,7 +200,14 @@ async def overview(
     async with reading(_engine(request)) as conn:
         data = await _overview_data(conn, chosen, f, str(request.app.state.audit.writer_id))
     return _render(
-        "overview.html", page="overview", chosen=chosen, window=f, pep_id=pep_id, user=user, **data
+        "overview.html",
+        page="overview",
+        chosen=chosen,
+        window=f,
+        pep_id=pep_id,
+        user=user,
+        role=_role(request),
+        **data,
     )
 
 
@@ -210,7 +223,16 @@ async def users(
     async with reading(_engine(request)) as conn:
         spikes = await q.deny_spikes(conn, f)
         top = await q.top_denied(conn, f, by="subject", limit=25)
-    return _render("users.html", page="users", chosen=chosen, window=f, spikes=spikes, top=top, user=user)
+    return _render(
+        "users.html",
+        page="users",
+        chosen=chosen,
+        window=f,
+        spikes=spikes,
+        top=top,
+        user=user,
+        role=_role(request),
+    )
 
 
 @router.get("/decisions", response_class=HTMLResponse)
@@ -256,6 +278,7 @@ async def decisions(  # noqa: PLR0917 (one query parameter per filter, as FastAP
         effects=[e.value for e in Effect],
         types=[t.value for t in ResourceType],
         user=user,
+        role=_role(request),
     )
 
 
@@ -269,7 +292,9 @@ async def decision_page(request: Request, user: Reader, decision_id: UUID) -> HT
         if found and found[0].get("cache_hit") and found[0].get("origin_decision_id"):
             origin = await one(conn, UUID(found[0]["origin_decision_id"]))
     if found is None:
-        return _render("missing.html", page="decisions", decision_id=decision_id, user=user)
+        return _render(
+            "missing.html", page="decisions", decision_id=decision_id, user=user, role=_role(request)
+        )
     fact, detail = found
     return _render(
         "decision.html",
@@ -278,6 +303,7 @@ async def decision_page(request: Request, user: Reader, decision_id: UUID) -> HT
         detail=detail,
         story=explain(fact, detail, origin),
         user=user,
+        role=_role(request),
     )
 
 
@@ -288,4 +314,4 @@ async def health(request: Request, user: Reader) -> HTMLResponse:
     async with reading(_engine(request)) as conn:
         report = await q.audit_health(conn)
     writer = request.app.state.audit
-    return _render("health.html", page="health", report=report, writer=writer, user=user)
+    return _render("health.html", page="health", report=report, writer=writer, user=user, role=_role(request))

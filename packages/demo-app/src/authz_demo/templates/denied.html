@@ -3,13 +3,17 @@
 {% block title %}Access denied{% endblock %}
 {% block body_class %}centered{% endblock %}
 {% block content %}
-<div class="card">
-  <div class="state-icon bad">{{ icon("lock", 22) }}</div>
+<div class="card state">
+  <div class="seal seal-bad" aria-hidden="true">{{ icon("lock", 24) }}</div>
   <h1>Access denied</h1>
   {% if mfa_hint %}<p class="lead">This needs multi-factor authentication, which is not available for your account or channel. Ask the help desk to enroll MFA.</p>
-  {% else %}<p class="lead">The policy decision point refused this request.</p>{% endif %}
-  <div class="copy"><span>Decision</span><code>{{ decision_id }}</code></div>
-  <p class="muted">Quote the decision id to the help desk.</p>
-  <a class="button secondary block" href="/">Back to home</a>
+  {% else %}<p class="lead">The policy decision point refused this request. Nothing was shown or changed.</p>{% endif %}
+  <div class="ref">
+    <span class="ref-label">Decision id</span>
+    <code class="ref-value">{{ decision_id }}</code>
+    <button type="button" class="icon-btn" data-copy="{{ decision_id }}" aria-label="Copy decision id">{{ icon("copy", 15) }}</button>
+  </div>
+  <p class="fine">Quote this id to the help desk: it finds the full explanation in the audit log.</p>
+  <a class="btn btn-ghost block" href="/">{{ icon("back", 16) }}Back to home</a>
 </div>
 {% endblock %}

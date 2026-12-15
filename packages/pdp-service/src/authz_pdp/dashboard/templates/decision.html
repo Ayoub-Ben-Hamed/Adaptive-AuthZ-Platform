@@ -1,22 +1,32 @@
 {% extends "base.html" %}
+{% from "_ui.html" import verdict, icon %}
 {% block title %}Decision {{ fact.decision_id }}{% endblock %}
 {% block body %}
-<div class="head">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/dashboard/decisions">{{ icon("arrow-left", 14) }}Decisions</a></nav>
+<header class="verdict-head v-{{ fact.decision|lower }}">
+  <div class="verdict-glyph" aria-hidden="true"><span class="g"></span></div>
   <div class="titles">
-    <span class="eyebrow"><a href="/dashboard/decisions">Decisions</a> / explanation</span>
-    <h1><span class="status {{ fact.decision|outcome }}"><span class="dot" aria-hidden="true"></span>{{ fact.decision }}</span> <span class="muted mono">{{ fact.decision_id }}</span></h1>
+    <h1><span class="sr">Decision: </span>{{ fact.decision }}</h1>
+    <p class="lead">{{ story.summary }}</p>
   </div>
-  <p class="lead">{{ story.summary }}</p>
-  <p class="muted">{{ fact.decided_at|when }} UTC &middot; correlation <span class="mono">{{ fact.correlation_id }}</span> &middot; record {{ fact.seq }} of writer <span class="mono">{{ fact.writer_id }}</span></p>
-</div>
-<ol class="story">
+</header>
+<dl class="facts-grid">
+  <div><dt>Decided</dt><dd class="mono-num">{{ fact.decided_at|when }} UTC</dd></div>
+  <div><dt>Decision id</dt><dd class="mono"><span class="copyable">{{ fact.decision_id }}</span><button type="button" class="icon-btn" data-copy="{{ fact.decision_id }}" aria-label="Copy decision id">{{ icon("copy", 14) }}</button></dd></div>
+  <div><dt>Correlation</dt><dd class="mono">{{ fact.correlation_id }}</dd></div>
+  <div><dt>Audit record</dt><dd class="mono">#{{ fact.seq }} of writer {{ fact.writer_id|string|truncate(13, true, "") }}</dd></div>
+</dl>
+<h2 class="section-title">How the PDP decided</h2>
+<ol class="trace">
 {% for step in story.steps %}
-  <li class="card"><h2>{{ step.title }}</h2>
-    <ul>{% for line in step.lines %}<li class="{{ 'leaf' if line.startswith('  ') else '' }}">{{ line.strip() }}</li>{% endfor %}</ul></li>
+  <li><h3>{{ step.title }}</h3>
+    <ul>{% for line in step.lines %}<li{% if line.startswith('  ') %} class="leaf"{% endif %}>{{ line.strip() }}</li>{% endfor %}</ul></li>
 {% endfor %}
 </ol>
-<details class="card"><summary>Stored record</summary>
+<details class="panel raw"><summary>Stored record</summary>
+  <p class="raw-label">Fact</p>
   <pre>{{ fact|tojson(indent=2) }}</pre>
+  <p class="raw-label">Detail</p>
   <pre>{{ detail|tojson(indent=2) }}</pre>
 </details>
 {% endblock %}

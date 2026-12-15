@@ -3,10 +3,10 @@
 {% block title %}Request refused{% endblock %}
 {% block body_class %}centered{% endblock %}
 {% block content %}
-<div class="card">
-  <div class="state-icon bad">{{ icon("alert", 22) }}</div>
+<div class="card state">
+  <div class="seal seal-bad" aria-hidden="true">{{ icon("alert", 24) }}</div>
   <h1>Request refused</h1>
   <p class="lead">{{ message }}</p>
-  <a class="button secondary block" href="/">Back to home</a>
+  <a class="btn btn-ghost block" href="/">{{ icon("back", 16) }}Back to home</a>
 </div>
 {% endblock %}

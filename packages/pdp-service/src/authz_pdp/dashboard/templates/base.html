@@ -1,28 +1,5 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>{% block title %}Audit dashboard{% endblock %} | Adaptive AuthZ</title>
-  <link rel="stylesheet" href="/dashboard/static/dashboard.css">
+{% extends "_shell.html" %}
+{% block head %}
   <script src="/dashboard/static/vendor/chart-4.6.1.umd.min.js" defer></script>
-  <script src="/dashboard/static/dashboard.js" defer></script>
-</head>
-<body>
-<header class="top">
-  <a class="brand" href="/dashboard">{% include "_mark.html" %}Adaptive AuthZ <span class="product">Audit</span></a>
-  <nav aria-label="Dashboard">
-    <a href="/dashboard" {% if page == "overview" %}aria-current="page"{% endif %}>Overview</a>
-    <a href="/dashboard/decisions" {% if page == "decisions" %}aria-current="page"{% endif %}>Decisions</a>
-    <a href="/dashboard/users" {% if page == "users" %}aria-current="page"{% endif %}>Users</a>
-    <a href="/dashboard/health" {% if page == "health" %}aria-current="page"{% endif %}>Audit health</a>
-  </nav>
-  <div class="who"><span class="avatar" aria-hidden="true">{{ (user|string)[:1] }}</span><span class="name">{{ user }}</span></div>
-</header>
-<main>
-{% block body %}{% endblock %}
-</main>
-<footer class="muted">Read-only. Every view is itself logged (<code>audit_viewed</code>). Times are UTC.</footer>
-</body>
-</html>
+  <script src="/dashboard/static/dashboard.js?v=2" defer></script>
+{% endblock %}

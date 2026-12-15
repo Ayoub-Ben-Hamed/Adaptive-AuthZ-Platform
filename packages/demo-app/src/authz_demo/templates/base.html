@@ -1,3 +1,4 @@
+{% from "_icons.html" import icon %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -5,29 +6,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}Home{% endblock %} | Veritas</title>
-  <link rel="stylesheet" href="/static/site.css">
+  <link rel="stylesheet" href="/static/site.css?v=2">
+  <script src="/static/site.js?v=2" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="brand" href="/">{% include "_mark.html" %}Veritas <span class="product">Portal</span></a>
-  <nav aria-label="Main">
-    {% if session %}<a href="/">Home</a>{% endif %}
-    {% if lab %}<a href="/lab">Lab</a>{% endif %}
-  </nav>
-  {% if session %}
-  <div class="account">
-    <div class="user"><span class="avatar" aria-hidden="true">{{ session.user_id[:1] }}</span>
-      <span class="name">{{ session.user_id }}<small>Signed in with {{ session.acr }}</small></span></div>
-    <form method="post" action="/logout">
-      <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-      <button type="submit" class="secondary small">Sign out</button>
-    </form>
+  <div class="top-in">
+    <a class="brand" href="/">{% include "_mark.html" %}<span class="wordmark">Veritas</span><span class="product">Portal</span></a>
+    <nav class="top-nav" aria-label="Main">
+      {% if session %}<a href="/">Home</a>{% endif %}
+      {% if lab %}<a href="/lab">{{ icon("beaker", 15) }}Lab</a>{% endif %}
+    </nav>
+    {% if session %}
+    <div class="account">
+      <span class="assurance {{ 'mfa' if session.acr != 'pwd' else 'pwd' }}" title="How you signed in">{{ icon("shield" if session.acr != "pwd" else "key", 14) }}{{ "MFA" if session.acr != "pwd" else "Password" }}</span>
+      <span class="user"><span class="avatar" aria-hidden="true">{{ session.user_id[:1] }}</span><span class="name">{{ session.user_id }}</span></span>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
+        <button type="submit" class="btn btn-ghost btn-sm" aria-label="Sign out">{{ icon("out", 15) }}<span class="label">Sign out</span></button>
+      </form>
+    </div>
+    {% endif %}
   </div>
-  {% endif %}
 </header>
-<main>
+<main id="main" tabindex="-1">
 {% block content %}{% endblock %}
 </main>
+<footer class="foot"><span>Veritas is a demo portal. Every page is authorized in real time by the Adaptive AuthZ policy decision point.</span></footer>
 </body>
 </html>

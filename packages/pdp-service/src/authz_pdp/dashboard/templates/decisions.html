@@ -1,25 +1,36 @@
 {% extends "base.html" %}
+{% from "_ui.html" import verdict, empty, icon %}
 {% block title %}Decisions{% endblock %}
 {% block body %}
-<div class="head"><div class="titles"><span class="eyebrow">Audit log</span><h1>Decisions</h1></div></div>
-<form class="filters card" method="get" action="/dashboard/decisions">
-  <label>Range <select name="range">{% for r in ranges %}<option value="{{ r.key }}" {% if r.key == chosen.key %}selected{% endif %}>{{ r.label }}</option>{% endfor %}</select></label>
-  <label>Outcome <select name="decision"><option value="">Any</option>{% for e in effects %}<option {% if e == filters.decision %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
-  <label>Resource type <select name="resource_type"><option value="">Any</option>{% for t in types %}<option {% if t == filters.resource_type %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-  <label>Policy <input name="policy" value="{{ filters.policy }}" placeholder="any"></label>
-  <label>User <input name="subject_id" value="{{ filters.subject_id }}" pattern="[a-z0-9][a-z0-9._-]{0,63}" placeholder="any"></label>
-  <button type="submit">Apply filters</button>
+{% set active = filters.decision or filters.resource_type or filters.policy or filters.subject_id %}
+<header class="page-head">
+  <div class="titles">
+    <h1>Decisions</h1>
+    <p class="sub">Newest first, 50 per page. Open a row for the full explanation.</p>
+  </div>
+</header>
+<form class="toolbar" method="get" action="/dashboard/decisions" data-autosubmit>
+  <label class="field"><span>Range</span><select name="range">{% for r in ranges %}<option value="{{ r.key }}" {% if r.key == chosen.key %}selected{% endif %}>{{ r.label }}</option>{% endfor %}</select></label>
+  <label class="field"><span>Outcome</span><select name="decision"><option value="">Any</option>{% for e in effects %}<option {% if e == filters.decision %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+  <label class="field"><span>Resource type</span><select name="resource_type"><option value="">Any</option>{% for t in types %}<option {% if t == filters.resource_type %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label class="field"><span>Policy</span><input name="policy" value="{{ filters.policy }}" placeholder="Any policy id" autocomplete="off" spellcheck="false"></label>
+  <label class="field"><span>User</span><input name="subject_id" value="{{ filters.subject_id }}" pattern="[a-z0-9][a-z0-9._-]{0,63}" placeholder="Any user id" autocomplete="off" spellcheck="false"></label>
+  <div class="toolbar-actions">
+    <button type="submit" class="btn">Apply</button>
+    {% if active %}<a class="btn btn-quiet" href="/dashboard/decisions?range={{ chosen.key }}">{{ icon("x", 14) }}Clear</a>{% endif %}
+  </div>
 </form>
-<section class="card">
-  <div class="scroll"><table><thead><tr><th>When</th><th>Outcome</th><th>User</th><th>Action</th><th>Resource</th><th>Reasons</th><th>Risk</th><th class="num">ms</th></tr></thead><tbody>
-  {% for d in items %}<tr>
-    <td class="nowrap"><a href="/dashboard/decisions/{{ d.decision_id }}">{{ d.decided_at|when }}</a></td>
-    <td><span class="status {{ d.decision|outcome }}"><span class="dot" aria-hidden="true"></span>{{ d.decision }}</span></td>
-    <td>{{ d.subject_id }}</td><td class="mono">{{ d.action }}</td><td><span class="muted">{{ d.resource_type }}</span> <strong>{{ d.resource_id }}</strong></td>
-    <td class="reasons">{{ d.reasons|join(", ") }}</td><td class="nowrap">{{ d.risk_level or "n/a" }}{% if d.risk_score is not none %} <span class="muted">({{ d.risk_score }})</span>{% endif %}</td>
-    <td class="num">{{ d.latency_ms }}</td></tr>
-  {% else %}<tr><td colspan="8" class="empty">No decision matches.</td></tr>{% endfor %}
+<section class="panel flush">
+  <div class="table-wrap"><table class="list"><thead><tr><th>When</th><th>Outcome</th><th>User</th><th>Action</th><th>Resource</th><th>Reasons</th><th>Risk</th><th class="right">ms</th></tr></thead><tbody>
+  {% for d in items %}<tr class="linked">
+    <td class="nowrap mono-num"><a href="/dashboard/decisions/{{ d.decision_id }}">{{ d.decided_at|when }}</a></td>
+    <td>{{ verdict(d.decision) }}</td>
+    <td>{{ d.subject_id }}</td><td class="mono">{{ d.action }}</td><td><span class="kind">{{ d.resource_type }}</span> {{ d.resource_id }}</td>
+    <td class="reasons">{{ d.reasons|join(", ") }}</td>
+    <td class="nowrap">{% if d.risk_level %}<span class="risk risk-{{ d.risk_level|lower }}">{{ d.risk_level|lower }}{% if d.risk_score is not none %} <b>{{ d.risk_score }}</b>{% endif %}</span>{% else %}<span class="dim">n/a</span>{% endif %}</td>
+    <td class="right mono-num">{{ d.latency_ms }}</td></tr>
+  {% else %}<tr><td colspan="8">{{ empty("No decision matches these filters." if active else "No decision in this window.") }}</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
-{% if next_cursor %}<p><a class="chip more" href="?range={{ chosen.key }}&decision={{ filters.decision }}&resource_type={{ filters.resource_type }}&subject_id={{ filters.subject_id }}&policy={{ filters.policy|urlencode }}&cursor={{ next_cursor }}">Older decisions</a></p>{% endif %}
+{% if next_cursor %}<nav class="pager" aria-label="Pages"><a class="btn btn-ghost" href="?range={{ chosen.key }}&decision={{ filters.decision }}&resource_type={{ filters.resource_type }}&subject_id={{ filters.subject_id }}&policy={{ filters.policy|urlencode }}&cursor={{ next_cursor }}">Older decisions{{ icon("arrow-right", 14) }}</a></nav>{% endif %}
 {% endblock %}

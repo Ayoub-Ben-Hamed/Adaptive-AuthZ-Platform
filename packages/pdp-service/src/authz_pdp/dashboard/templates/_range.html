@@ -1,6 +1,6 @@
 <div class="ranges">
-  <div class="segmented" role="group" aria-label="Time range">
-  {% for r in ranges %}<a class="chip" href="?range={{ r.key }}{% if extra %}{{ extra }}{% endif %}" {% if r.key == chosen.key %}aria-current="true"{% endif %}>{{ r.label }}</a>{% endfor %}
+  <div class="seg" role="group" aria-label="Time range">
+  {% for r in ranges %}<a href="?range={{ r.key }}{% if extra %}{{ extra }}{% endif %}" {% if r.key == chosen.key %}aria-current="true"{% endif %}>{{ r.label|replace("Last ", "") }}</a>{% endfor %}
   </div>
-  <span class="muted window">{{ window.start.strftime("%Y-%m-%d %H:%M") }} to {{ window.end.strftime("%Y-%m-%d %H:%M") }}</span>
+  <span class="window" title="Window, UTC">{{ window.start.strftime("%b %d, %H:%M") }} <span aria-hidden="true">&rarr;</span><span class="sr"> to </span> {{ window.end.strftime("%b %d, %H:%M") }}</span>
 </div>

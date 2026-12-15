@@ -1,14 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Edit {{ doc.title }}{% endblock %}
 {% block content %}
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/documents/{{ doc.id }}">{{ doc.title }}</a><span aria-hidden="true">/</span><span>Edit</span></nav>
-<div class="card">
-  <h1>Edit {{ doc.title }}</h1>
-  <p class="muted">Saving asks the PDP again for the update action.</p>
-  <form method="post" action="/documents/{{ doc.id }}/edit">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/documents/{{ doc.id }}">{{ doc.title }}</a><span aria-hidden="true">/</span><span aria-current="page">Edit</span></nav>
+<div class="paper">
+  <header class="paper-head"><div><p class="overline">Editing <span class="mono">{{ doc.id }}</span></p><h1>{{ doc.title }}</h1></div></header>
+  <form method="post" action="/documents/{{ doc.id }}/edit" class="stack">
     <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-    <p><textarea name="body" rows="10" maxlength="4000" aria-label="Document text">{{ doc.body }}</textarea></p>
-    <div class="row"><button type="submit">Save changes</button><a class="button ghost" href="/documents/{{ doc.id }}">Cancel</a></div>
+    <textarea name="body" rows="12" maxlength="4000" aria-label="Document text" class="prose-input">{{ doc.body }}</textarea>
+    <div class="row"><button type="submit" class="btn btn-primary">Save changes</button><a class="btn btn-quiet" href="/documents/{{ doc.id }}">Cancel</a><span class="fine push">Saving asks the PDP again for the update action.</span></div>
   </form>
 </div>
 {% endblock %}

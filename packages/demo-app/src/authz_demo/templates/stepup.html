@@ -3,24 +3,24 @@
 {% block title %}Verify it is you{% endblock %}
 {% block body_class %}centered{% endblock %}
 {% block content %}
-<div class="card">
-  <div class="state-icon">{{ icon("shield", 22) }}</div>
+<div class="card state">
+  <div class="seal seal-accent" aria-hidden="true">{{ icon("shield", 24) }}</div>
   <h1>Verify it is you</h1>
   {% if pending.purpose == "step_up" %}
-    <p class="lead">This page needs a recent multi-factor authentication (within {{ pending.max_age }} seconds).</p>
+    <p class="lead">This page needs a multi-factor check from the last {{ pending.max_age }} seconds.</p>
   {% endif %}
-  <p class="muted">We sent a 6-digit code to your phone. It is valid for 2 minutes.{% if lab %} In the lab, your phone is <a href="/lab/phone" target="_blank">here</a>.{% endif %}</p>
-  {% if wrong %}<p class="error">Wrong code.{% if spent %} That code is used up: request a new one.{% endif %}</p>{% endif %}
-  {% if expired %}<p class="error">The code expired. Request a new one.</p>{% endif %}
-  {% if too_many_codes %}<p class="error">Too many codes for this request. Open the page again later.</p>{% endif %}
-  <form method="post" action="/step-up/{{ pending.id }}">
+  <p class="muted">We sent a 6-digit code to your phone. It is valid for 2 minutes.{% if lab %} In the lab, your phone is <a href="/lab/phone" target="_blank" rel="noopener">here</a>.{% endif %}</p>
+  {% if wrong %}<p class="error" role="alert">Wrong code.{% if spent %} That code is used up: request a new one.{% endif %}</p>{% endif %}
+  {% if expired %}<p class="error" role="alert">The code expired. Request a new one.</p>{% endif %}
+  {% if too_many_codes %}<p class="error" role="alert">Too many codes for this request. Open the page again later.</p>{% endif %}
+  <form method="post" action="/step-up/{{ pending.id }}" class="stack">
     <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-    <p><label>Code <input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" required autofocus></label></p>
-    <button type="submit" class="block">Verify</button>
+    <label class="field"><span>Code</span><input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" required autofocus data-digits></label>
+    <button type="submit" class="btn btn-primary block lg">Verify</button>
   </form>
-  <form method="post" action="/step-up/{{ pending.id }}/resend" class="footnote">
+  <form method="post" action="/step-up/{{ pending.id }}/resend" class="resend">
     <input type="hidden" name="csrf" value="{{ session.csrf_token }}">
-    <button type="submit" class="ghost block">Send a new code</button>
+    <span class="muted">No code?</span> <button type="submit" class="link-btn">Send a new one</button>
   </form>
 </div>
 {% endblock %}

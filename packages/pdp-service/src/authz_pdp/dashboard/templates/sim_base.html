@@ -1,28 +1,5 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>{% block title %}Policy simulator{% endblock %} | Adaptive AuthZ</title>
-  <link rel="stylesheet" href="/dashboard/static/dashboard.css">
-  <script src="/dashboard/static/simulator.js" defer></script>
-</head>
-<body>
-<header class="top">
-  <a class="brand" href="/admin/simulator">{% include "_mark.html" %}Adaptive AuthZ <span class="product">Policy simulator</span></a>
-  <nav aria-label="Simulator">
-    <a href="/admin/simulator" {% if page == "try" %}aria-current="page"{% endif %}>Try a request</a>
-    <a href="/admin/simulator/releases" {% if page == "releases" %}aria-current="page"{% endif %}>Releases</a>
-    <a href="/admin/simulator/runs" {% if page == "runs" %}aria-current="page"{% endif %}>Runs</a>
-    <span class="sep" aria-hidden="true"></span>
-    <a href="/dashboard">Audit dashboard</a>
-  </nav>
-  <div class="who"><span class="avatar" aria-hidden="true">{{ (user|string)[:1] }}</span><span class="name">{{ user }}</span></div>
-</header>
-<main>
-{% block body %}{% endblock %}
-</main>
-<footer class="muted">Simulations read the live system and never change it; compare and replay runs are stored. Times are UTC.</footer>
-</body>
-</html>
+{% extends "_shell.html" %}
+{% block head %}
+  <script src="/dashboard/static/simulator.js?v=2" defer></script>
+{% endblock %}
+{% block note %}Simulations read the live system and never change it; compare and replay runs are stored.{% endblock %}

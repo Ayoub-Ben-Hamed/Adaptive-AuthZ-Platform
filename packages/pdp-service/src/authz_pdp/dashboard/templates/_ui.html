@@ -1,0 +1,34 @@
+{# Console building blocks: icons, the verdict pill, inline data bars. Bars are SVG rects sized with
+   percentage attributes, so they need no inline style (CSP style-src 'self') and no script. #}
+{% macro icon(name, size=16) -%}
+<svg class="i" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{%- if name == "overview" %}<path d="M4 19V11M10 19V5M16 19v-6M22 19H2"/>
+{%- elif name == "decisions" %}<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>
+{%- elif name == "users" %}<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.6a6.5 6.5 0 0 1 3.5 5.4"/>
+{%- elif name == "chain" %}<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>
+{%- elif name == "play" %}<path d="M7 4.5v15l12.5-7.5L7 4.5Z"/>
+{%- elif name == "layers" %}<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>
+{%- elif name == "history" %}<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4.5h4.5M12 8v4.5l3 2"/>
+{%- elif name == "search" %}<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+{%- elif name == "arrow-left" %}<path d="M19 12H5M11 6l-6 6 6 6"/>
+{%- elif name == "arrow-right" %}<path d="M5 12h14M13 6l6 6-6 6"/>
+{%- elif name == "x" %}<path d="M6 6l12 12M18 6 6 18"/>
+{%- elif name == "copy" %}<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/>
+{%- elif name == "braces" %}<path d="M8 3.5H7a2.5 2.5 0 0 0-2.5 2.5v3.5L3 12l1.5 2.5V18A2.5 2.5 0 0 0 7 20.5h1M16 3.5h1A2.5 2.5 0 0 1 19.5 6v3.5L21 12l-1.5 2.5V18a2.5 2.5 0 0 1-2.5 2.5h-1"/>
+{%- elif name == "refresh" %}<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M21 4v4.5h-4.5"/>
+{%- elif name == "lock" %}<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{% macro verdict(effect) -%}
+<span class="v v-{{ effect|lower }}"><span class="g" aria-hidden="true"></span>{{ effect }}</span>
+{%- endmacro %}
+
+{% macro bar(fraction, tone="ink") -%}
+{% if fraction is not none %}<svg class="bar bar-{{ tone }}" width="100%" height="6" aria-hidden="true" focusable="false"><rect class="track" width="100%" height="6" rx="3"/><rect class="fill" width="{{ [[fraction * 100, 0]|max, 100]|min|round(2) }}%" height="6" rx="3"/></svg>{% endif %}
+{%- endmacro %}
+
+{% macro empty(text) -%}
+<div class="empty"><span class="empty-mark" aria-hidden="true"></span>{{ text }}</div>
+{%- endmacro %}

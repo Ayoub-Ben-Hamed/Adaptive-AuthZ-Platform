@@ -1,0 +1,41 @@
+{% from "_ui.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Console{% endblock %} | Adaptive AuthZ</title>
+  <link rel="stylesheet" href="/dashboard/static/dashboard.css?v=2">
+  {% block head %}{% endblock %}
+  <script src="/dashboard/static/console.js?v=2" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+  <aside class="side" aria-label="Console">
+    <a class="brand" href="/dashboard">{% include "_mark.html" %}<span class="brand-name">Adaptive AuthZ<small>Console</small></span></a>
+    <nav class="nav" aria-label="Console sections">
+      <p class="nav-label">Audit</p>
+      <a href="/dashboard" {% if page == "overview" %}aria-current="page"{% endif %}>{{ icon("overview") }}<span>Overview</span></a>
+      <a href="/dashboard/decisions" {% if page == "decisions" %}aria-current="page"{% endif %}>{{ icon("decisions") }}<span>Decisions</span></a>
+      <a href="/dashboard/users" {% if page == "users" %}aria-current="page"{% endif %}>{{ icon("users") }}<span>Users</span></a>
+      <a href="/dashboard/health" {% if page == "health" %}aria-current="page"{% endif %}>{{ icon("chain") }}<span>Audit health</span></a>
+      {% if role == "admin" %}
+      <p class="nav-label">Policy</p>
+      <a href="/admin/simulator" {% if page == "try" %}aria-current="page"{% endif %}>{{ icon("play") }}<span>Try a request</span></a>
+      <a href="/admin/simulator/releases" {% if page == "releases" %}aria-current="page"{% endif %}>{{ icon("layers") }}<span>Releases</span></a>
+      <a href="/admin/simulator/runs" {% if page == "runs" %}aria-current="page"{% endif %}>{{ icon("history") }}<span>Runs</span></a>
+      {% endif %}
+    </nav>
+    <div class="side-foot">
+      <div class="who"><span class="avatar" aria-hidden="true">{{ (user|string)[:1] }}</span><span class="who-name">{{ user }}<small>{{ role or "auditor" }}</small></span></div>
+      <p class="side-note">{% block note %}Read-only. Every view is logged as <code>audit_viewed</code>.{% endblock %} Times in UTC.</p>
+    </div>
+  </aside>
+  <main id="main" tabindex="-1">
+  {% block body %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

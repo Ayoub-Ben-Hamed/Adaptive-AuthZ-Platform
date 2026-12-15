@@ -3,10 +3,10 @@
 {% block title %}Try again shortly{% endblock %}
 {% block body_class %}centered{% endblock %}
 {% block content %}
-<div class="card">
-  <div class="state-icon warn">{{ icon("clock", 22) }}</div>
+<div class="card state">
+  <div class="seal seal-warn" aria-hidden="true">{{ icon("clock", 24) }}</div>
   <h1>Authorization is unavailable</h1>
-  <p class="lead">Access cannot be checked right now, so nothing is shown. Try again in a few seconds.</p>
-  <a class="button secondary block" href="">Try again</a>
+  <p class="lead">Access cannot be checked right now, so nothing is shown. The portal fails closed: no answer from the decision point means no access.</p>
+  <a class="btn btn-primary block" href="">{{ icon("refresh", 16) }}Try again</a>
 </div>
 {% endblock %}

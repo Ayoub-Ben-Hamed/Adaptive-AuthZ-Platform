@@ -1,5 +1,5 @@
 {% macro icon(name, size=18) -%}
-<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+<svg class="i" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 {%- if name == "doc" %}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>
 {%- elif name == "receipt" %}<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/>
 {%- elif name == "users" %}<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>
@@ -12,6 +12,18 @@
 {%- elif name == "beaker" %}<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/><path d="M7 15h10"/>
 {%- elif name == "check" %}<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>
 {%- elif name == "chev" %}<path d="m9 6 6 6-6 6"/>
+{%- elif name == "back" %}<path d="M19 12H5M11 6l-6 6 6 6"/>
+{%- elif name == "copy" %}<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/>
+{%- elif name == "edit" %}<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>
+{%- elif name == "trash" %}<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>
+{%- elif name == "refresh" %}<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M21 4v4.5h-4.5"/>
+{%- elif name == "out" %}<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>
+{%- elif name == "key" %}<circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M14 9l2 2"/>
 {%- endif %}
 </svg>
+{%- endmacro %}
+
+{% macro sensitivity(level) -%}
+{% set n = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}.get(level, 0) %}
+<span class="sens sens-{{ level|lower }}" title="Sensitivity {{ level|lower }}"><span class="bars" aria-hidden="true">{% for k in range(3) %}<i{% if k < n %} class="on"{% endif %}></i>{% endfor %}</span>{{ level|capitalize }}</span>
 {%- endmacro %}
